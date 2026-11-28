@@ -26,8 +26,8 @@ describe('DaysSelectorComponent', () => {
   it('deve apresentar os sete dias da semana, de Segunda a Domingo', () => {
     const legend = fixture.debugElement.query(By.css('legend')).nativeElement as HTMLLegendElement;
     expect(legend.classList).toContain('font-label');
-    expect(legend.classList).toContain('text-label');
-    expect(legend.classList).toContain('font-semibold');
+    expect(legend.classList).toContain('text-[10px]');
+    expect(legend.classList).toContain('font-bold');
 
     const labels = fixture.debugElement
       .queryAll(By.css('button'))
@@ -37,8 +37,8 @@ describe('DaysSelectorComponent', () => {
     const firstButton = fixture.debugElement.query(By.css('button'))
       .nativeElement as HTMLButtonElement;
     expect(firstButton.classList).toContain('font-body');
-    expect(firstButton.classList).toContain('text-body');
-    expect(firstButton.classList).toContain('font-medium');
+    expect(firstButton.classList).toContain('text-[12px]');
+    expect(firstButton.classList).toContain('font-semibold');
   });
 
   it('deve selecionar múltiplos dias e sincronizá-los com model()', () => {

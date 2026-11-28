@@ -1,5 +1,4 @@
 <div class="min-h-screen bg-fundo pb-24">
-  <!-- Header Hero no mesmo padrão visual da Home -->
   <header data-testid="profile-header" class="rounded-b-[2.5rem] bg-primaria pb-44 pt-5 text-texto-inverso">
     <div class="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8">
       <img
@@ -20,7 +19,6 @@
       </button>
     </div>
 
-    <!-- Identificação do Usuário alinhada com o card central -->
     <div class="mx-auto mt-8 flex max-w-2xl items-center gap-4 px-4 sm:px-6">
       @if (currentUser()?.avatar_url; as avatarUrl) {
         <img
@@ -46,7 +44,6 @@
     </div>
   </header>
 
-  <!-- Card Principal sobrepondo o Header -->
   <main class="mx-auto -mt-36 max-w-2xl px-4 sm:px-6">
     <nav
       aria-label="Menu do perfil"
@@ -186,6 +183,5 @@
     </nav>
   </main>
 
-  <!-- Navbar inferior (mantida para ajuste posterior) -->
   <app-bottom-navbar />
 </div>

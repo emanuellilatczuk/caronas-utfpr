@@ -74,7 +74,7 @@ describe('MatchSuggestionsComponent', () => {
     const cardElement = firstCard.nativeElement as HTMLElement;
     expect(cardElement.classList.contains('bg-superficie')).toBe(true);
     expect(cardElement.classList.contains('rounded-2xl')).toBe(true);
-    expect(cardElement.classList.contains('border-desabilitado')).toBe(true);
+    expect(cardElement.classList.contains('border-fundo')).toBe(true);
 
     const photo = firstCard.query(By.css('[data-testid="ride-driver-photo"]'))
       .nativeElement as HTMLImageElement;
