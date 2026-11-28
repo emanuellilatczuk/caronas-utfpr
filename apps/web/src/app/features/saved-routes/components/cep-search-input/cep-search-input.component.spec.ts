@@ -46,9 +46,9 @@ describe('CepSearchInputComponent', () => {
   it('deve sincronizar o CEP por model() nos dois sentidos', () => {
     const input = fixture.debugElement.query(By.css('input')).nativeElement as HTMLInputElement;
     expect(input.value).toBe('80010-010');
-    expect(input.classList).toContain('py-2');
+    expect(input.classList).toContain('py-3');
     expect(input.classList).toContain('font-body');
-    expect(input.classList).toContain('text-body');
+    expect(input.classList).toContain('text-[13px]');
     expect(input.classList).toContain('font-medium');
 
     input.value = '80010010';
@@ -63,12 +63,12 @@ describe('CepSearchInputComponent', () => {
     const button = fixture.debugElement.query(By.css('button')).nativeElement as HTMLButtonElement;
 
     expect(label.classList).toContain('font-label');
-    expect(label.classList).toContain('text-label');
-    expect(label.classList).toContain('font-semibold');
+    expect(label.classList).toContain('text-[10px]');
+    expect(label.classList).toContain('font-bold');
     expect(button.classList).toContain('font-button-primary');
-    expect(button.classList).toContain('text-button-primary');
+    expect(button.classList).toContain('text-[12px]');
     expect(button.classList).toContain('font-semibold');
-    expect(button.classList).toContain('py-2');
+    expect(button.classList).toContain('py-3');
   });
 
   it('deve consultar ViaCepService e emitir o endereço encontrado via output()', () => {
@@ -93,8 +93,8 @@ describe('CepSearchInputComponent', () => {
     const input = fixture.debugElement.query(By.css('input')).nativeElement as HTMLInputElement;
     expect(alert.nativeElement.textContent).toContain(message);
     expect(alert.nativeElement.classList).toContain('font-caption');
-    expect(alert.nativeElement.classList).toContain('text-caption');
-    expect(alert.nativeElement.classList).toContain('font-normal');
+    expect(alert.nativeElement.classList).toContain('text-[11px]');
+    expect(alert.nativeElement.classList).toContain('text-perigo');
     expect(input.disabled).toBe(false);
   });
 
@@ -107,8 +107,8 @@ describe('CepSearchInputComponent', () => {
     const status = fixture.debugElement.query(By.css('[role="status"]'))
       .nativeElement as HTMLParagraphElement;
     expect(status.classList).toContain('font-caption');
-    expect(status.classList).toContain('text-caption');
-    expect(status.classList).toContain('font-normal');
+    expect(status.classList).toContain('text-[11px]');
+    expect(status.classList).toContain('text-texto-suave');
 
     const input = fixture.debugElement.query(By.css('input')).nativeElement as HTMLInputElement;
     input.value = '';

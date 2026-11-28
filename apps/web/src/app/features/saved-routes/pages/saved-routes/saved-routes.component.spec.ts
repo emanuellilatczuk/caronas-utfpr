@@ -422,7 +422,7 @@ describe('SavedRoutesComponent', () => {
     expect(card.query(By.css('[data-testid="delete-saved-route"]'))).toBeTruthy();
   });
 
-  it('usa o token semântico desabilitado nas bordas dos cards e da lista de rotas', async () => {
+  it('usa o token semântico fundo nas bordas e no bloco de detalhes dos cards de rotas salvas', async () => {
     getSavedRoutes.mockResolvedValue([{
       id: 'route-1',
       user_id: 'user-1',
@@ -438,11 +438,11 @@ describe('SavedRoutesComponent', () => {
     fixture.detectChanges();
 
     const card = fixture.debugElement.query(By.css('[data-testid="saved-route-card"]'));
-    const routeDetails = card.query(By.css('.border-t')).nativeElement as HTMLElement;
+    const routeDetails = card.query(By.css('.bg-fundo')).nativeElement as HTMLElement;
 
-    expect((card.nativeElement as HTMLElement).classList.contains('border-desabilitado'))
+    expect((card.nativeElement as HTMLElement).classList.contains('border-fundo'))
       .toBe(true);
-    expect(routeDetails.classList.contains('border-desabilitado')).toBe(true);
+    expect(routeDetails.classList.contains('rounded-xl')).toBe(true);
   });
 
   it('mostra um estado vazio que orienta cadastrar a rota no formulário acima', async () => {

@@ -81,8 +81,7 @@ describe('ProfileMenuComponent', () => {
 
     expect(header.classList.contains('bg-primaria')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Maria da Silva');
-    expect(fixture.nativeElement.querySelector('[aria-label="Notificações"]'))
-      .toBeTruthy();
+    expect(fixture.nativeElement.querySelector('header button')?.textContent).toContain('Sair');
     expect(avatar.src).toContain('/avatar.png');
     expect(logo.getAttribute('src')).toBe('/assets/logo.png');
     expect(fixture.nativeElement.textContent).not.toContain('Curso:');
@@ -106,8 +105,8 @@ describe('ProfileMenuComponent', () => {
       '[aria-label="Navegação principal"]',
     ) as HTMLElement;
 
-    expect(menuList.classList.contains('divide-desabilitado')).toBe(true);
-    expect(bottomNavigation.classList.contains('border-desabilitado')).toBe(true);
+    expect(menuList.classList.contains('divide-fundo')).toBe(true);
+    expect(bottomNavigation.classList.contains('border-fundo')).toBe(true);
   });
 
   it('navega pelo item Rotas Salvas até /profile/saved-routes', async () => {

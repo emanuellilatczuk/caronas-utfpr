@@ -25,7 +25,6 @@
       </span>
     </div>
 
-    <!-- Card do Formulário no padrão visual da Home -->
     <section
       data-testid="saved-route-form-card"
       class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
@@ -45,7 +44,6 @@
         novalidate
         class="space-y-4"
       >
-        <!-- Nome da Rota -->
         <div>
           <label
             for="saved-route-name"
@@ -77,7 +75,6 @@
           }
         </div>
 
-        <!-- Origem + CEP -->
         <div>
           <div class="mb-1.5 flex items-center justify-between">
             <label
@@ -115,7 +112,6 @@
           }
         </div>
 
-        <!-- Destino + CEP -->
         <div>
           <label
             for="saved-route-destination"
@@ -151,7 +147,6 @@
           }
         </div>
 
-        <!-- Dias da Semana -->
         <div>
           <div
             role="group"
@@ -168,7 +163,6 @@
           }
         </div>
 
-        <!-- Horário -->
         <div>
           <label
             for="saved-route-time"
@@ -192,7 +186,6 @@
           }
         </div>
 
-        <!-- Modo Elas por Elas (mesmo toggle visual da Home) -->
         @if (canSeeWomenOnly()) {
           <label
             data-testid="women-only"
@@ -226,7 +219,6 @@
           <p role="alert" class="font-caption text-[11px] text-perigo">{{ message }}</p>
         }
 
-        <!-- Botão Salvar Rota -->
         <button
           type="submit"
           data-testid="save-saved-route"
@@ -248,7 +240,6 @@
       </form>
     </section>
 
-    <!-- Card de Abas: Minhas Rotas e Sugestões de Match -->
     <section
       aria-label="Rotas salvas e sugestões de carona"
       class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
