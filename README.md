@@ -16,16 +16,71 @@ O PassAí é uma plataforma de caronas colaborativas desenvolvida para conectar 
 
 - **Frontend:** Angular
 - **Framework CSS:** Tailwind CSS
+- **Testes:** Vitest
 - **Dados:** json-server (MVP/E2) → Supabase
 
 ## Em produção
 
-A partir da entrega 2.
+A partir da entrega 3.
 
 ## Instruções de Execução
 
-A partir da entrega 2.
+### Pré-requisitos
+
+- Node.js e npm instalados na máquina.
+
+### Passo a passo (executar na raiz do repositório)
+
+1. **Clonar o repositório e acessar a branch `develop`:**
+
+       git clone <url-do-repositorio>
+       cd caronas-utfpr
+       git switch develop
+
+2. **Instalar as dependências:**
+
+       npm install
+
+3. **Iniciar a API local (`json-server`):**
+
+       npm run api
+
+   A API ficará disponível em `http://localhost:3000` utilizando os dados de `db.json`.
+
+4. **Iniciar a aplicação Angular (em outro terminal):**
+
+       npm start
+
+   Acesse `http://localhost:4200` no navegador.
+
+5. **Executar a suíte de testes e o linter (em um terceiro terminal):**
+
+       npm test
+       npm run lint
+
+   *(No Vitest, pressione `q` para encerrar o modo de observação após a execução dos testes.)*
 
 ## Telas da Aplicação
 
-A partir da entrega 2.
+### Autenticação (Login e Cadastro)
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Tela de Login - Desktop](docs/screenshots/login-desktop.png) | ![Tela de Login - Mobile](docs/screenshots/login-mobile.png) |
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Tela de Cadastro - Desktop](docs/screenshots/register-desktop.png) | ![Tela de Cadastro - Mobile](docs/screenshots/register-mobile.png) |
+
+### Busca de Caronas (Home)
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Busca de Caronas (Home) - Desktop](docs/screenshots/home-desktop.png) | ![Busca de Caronas (Home) - Mobile](docs/screenshots/home-mobile.png) |
+
+### Perfil e Rotas Salvas
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Perfil - Desktop](docs/screenshots/profile-desktop.png) | ![Perfil - Mobile](docs/screenshots/profile-mobile.png) |
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Rotas Salvas - Desktop](docs/screenshots/saved-routes-desktop.png) | ![Rotas Salvas - Mobile](docs/screenshots/saved-routes-mobile.png) |

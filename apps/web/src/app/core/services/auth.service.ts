@@ -17,12 +17,6 @@ export class AuthService {
     this.restoreSession();
   }
 
-  /**
-   * Registra um novo usuário no sistema:
-   * 1. Verifica se o e-mail institucional já existe na base (CA3);
-   * 2. Persiste o usuário no mock/BaaS (CA1);
-   * 3. Inicializa e salva a sessão no localStorage.
-   */
   async register(data: RegisterData): Promise<User> {
     if (!this.http) {
       throw new Error('HttpClient não disponível');
@@ -72,12 +66,6 @@ export class AuthService {
     }
   }
 
-  /**
-   * Valida credenciais e realiza o login:
-   * 1. Localiza o usuário por e-mail e confere a senha;
-   * 2. Emite mensagem opaca de erro caso falhe (CA6, RN03);
-   * 3. Inicializa e salva a sessão em caso de sucesso (CA2).
-   */
   async login(credentials: LoginCredentials): Promise<User> {
     if (!this.http) {
       throw new Error('HttpClient não disponível');
@@ -112,9 +100,6 @@ export class AuthService {
     }
   }
 
-  /**
-   * Encerra a sessão do usuário, limpando o localStorage e o signal de estado.
-   */
   logout(): void {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem('passai_token');
