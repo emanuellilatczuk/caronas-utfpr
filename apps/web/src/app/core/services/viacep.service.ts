@@ -37,7 +37,6 @@ class ViaCepLookupError extends Error {
 export class ViaCepService {
   private readonly http = inject(HttpClient);
 
-  // Sinais e ponte reativa RxJS (ID20, ID25)
   private readonly selectedCep = signal<string>('');
   readonly selectedCep$ = toObservable(this.selectedCep);
 
@@ -56,16 +55,10 @@ export class ViaCepService {
     { initialValue: null },
   );
 
-  /**
-   * Atualiza o CEP gerenciado pelo serviço, disparando a busca reativa via toObservable/toSignal
-   */
   setSearchCep(cep: string): void {
     this.selectedCep.set(cep);
   }
 
-  /**
-   * Consulta a API pública do ViaCEP de forma assíncrona com validação, timeout e resiliência (RN16, RN17, RNF04)
-   */
   getAddressByCep(cep: string): Observable<ViaCepAddress> {
     const formattedCep = cep || '';
 

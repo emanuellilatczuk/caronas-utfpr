@@ -9,7 +9,6 @@
     </p>
   </header>
 
-  <!-- Login Card -->
   <main class="w-full max-w-[360px] sm:max-w-[380px] bg-superficie rounded-[28px] p-6 sm:p-7 shadow-2xl">
     <h1 class="text-2xl font-bold font-display text-texto mb-5">
       Entrar
@@ -29,7 +28,6 @@
     }
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4" novalidate>
-      <!-- E-mail Institucional -->
       <div>
         <label for="email" class="block text-xs font-bold text-texto mb-1.5">
           E-mail Institucional
@@ -60,7 +58,6 @@
         }
       </div>
 
-      <!-- Senha -->
       <div>
         <label for="password" class="block text-xs font-bold text-texto mb-1.5">
           Senha
@@ -103,7 +100,6 @@
         }
       </div>
 
-      <!-- Remember Me & Forgot Password -->
       <div class="flex items-center justify-between text-xs pt-1 pb-1">
         <label class="inline-flex items-center gap-2 cursor-pointer text-texto-suave">
           <input
@@ -117,7 +113,6 @@
         </a>
       </div>
 
-      <!-- Submit Button -->
       <div class="pt-2">
         <button
           type="submit"
@@ -143,7 +138,6 @@
     </form>
   </main>
 
-  <!-- Bottom Link outside Card -->
   <footer class="mt-6 text-center text-xs sm:text-sm text-texto-inverso/80">
     Não tem uma conta?
     <a routerLink="/register" class="font-bold text-texto-inverso hover:underline ml-1">
