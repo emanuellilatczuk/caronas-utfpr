@@ -29,7 +29,7 @@
   - Teste primeiro: Em `auth.service.spec.ts`, `auth.guard.spec.ts` e `app.routes.spec.ts`, provar que `ensureSessionRestored()` aguarda `getSession()` (tratando falha de rede sem travar), que `authGuard` aguarda essa resolução antes de liberar `/home`, `/profile`, `/profile/saved-routes` ou redirecionar para `/login`, e que `guestGuard` aguarda antes de liberar `/login` e `/register` ou redirecionar autenticados para `/home`. Falha enquanto os guards forem síncronos.
   - Arquivos previstos: `apps/web/src/app/core/services/auth.service.ts`, `apps/web/src/app/core/services/auth.service.spec.ts`, `apps/web/src/app/core/guards/auth.guard.ts`, `apps/web/src/app/core/guards/auth.guard.spec.ts`, `apps/web/src/app/app.routes.spec.ts`
 
-- [ ] **Tarefa 3 — Implementar authInterceptor para envio seletivo do JWT**
+- [x] **Tarefa 3 — Implementar authInterceptor para envio seletivo do JWT**
   - Cobre: CA11
   - Teste primeiro: Criar `auth.interceptor.spec.ts` usando `HttpTestingController` para provar que requisições destinadas a `environment.apiUrl` recebem `Authorization: Bearer <token>` quando há sessão ativa, enquanto requisições para URLs externas (ex.: `https://viacep.com.br/ws/...`) ou sem token não recebem o cabeçalho `Authorization`. Falha porque o interceptor ainda não existe.
   - Arquivos previstos: `apps/web/src/app/core/interceptors/auth.interceptor.ts`, `apps/web/src/app/core/interceptors/auth.interceptor.spec.ts`
