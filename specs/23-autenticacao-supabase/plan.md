@@ -24,7 +24,7 @@
   - Teste primeiro: Reescrever `auth.service.spec.ts` com mock do cliente Supabase (`signUp`, `signInWithPassword`, `signOut`, `getSession`, `onAuthStateChange`) provando: criação de conta com `user_metadata` (`name`, `gender`), login válido populando `currentUser` e `accessToken`, tradução de credenciais inválidas (`"E-mail ou senha inválidos"`), e-mail duplicado (`"Este e-mail já está em uso"`), falha de rede (`"Não foi possível conectar ao servidor de autenticação. Tente novamente."`) e `logout()` chamando `signOut()` e limpando o estado local. Falha antes da substituição do `json-server` pelo Supabase.
   - Arquivos previstos: `apps/web/src/app/core/services/supabase.service.ts`, `apps/web/src/app/core/services/auth.service.ts`, `apps/web/src/app/core/services/auth.service.spec.ts`
 
-- [ ] **Tarefa 2 — Garantir restauração assíncrona de sessão e proteção de rotas nos guards**
+- [x] **Tarefa 2 — Garantir restauração assíncrona de sessão e proteção de rotas nos guards**
   - Cobre: CA8, CA9, CA10, CA14
   - Teste primeiro: Em `auth.service.spec.ts`, `auth.guard.spec.ts` e `app.routes.spec.ts`, provar que `ensureSessionRestored()` aguarda `getSession()` (tratando falha de rede sem travar), que `authGuard` aguarda essa resolução antes de liberar `/home`, `/profile`, `/profile/saved-routes` ou redirecionar para `/login`, e que `guestGuard` aguarda antes de liberar `/login` e `/register` ou redirecionar autenticados para `/home`. Falha enquanto os guards forem síncronos.
   - Arquivos previstos: `apps/web/src/app/core/services/auth.service.ts`, `apps/web/src/app/core/services/auth.service.spec.ts`, `apps/web/src/app/core/guards/auth.guard.ts`, `apps/web/src/app/core/guards/auth.guard.spec.ts`, `apps/web/src/app/app.routes.spec.ts`

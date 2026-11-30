@@ -19,6 +19,8 @@ export class AuthService {
   readonly accessToken = signal<string | null>(null);
   readonly isAuthenticated = computed(() => !!this.currentUser());
 
+  private readonly sessionRestorationPromise: Promise<void>;
+
   constructor() {
     const {
       data: { subscription },
@@ -30,7 +32,11 @@ export class AuthService {
       subscription.unsubscribe();
     });
 
-    void this.restoreInitialSession();
+    this.sessionRestorationPromise = this.restoreInitialSession();
+  }
+
+  ensureSessionRestored(): Promise<void> {
+    return this.sessionRestorationPromise;
   }
 
   async register(data: RegisterData): Promise<{ user: User; sessionActive: boolean }> {

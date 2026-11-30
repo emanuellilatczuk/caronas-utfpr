@@ -251,4 +251,72 @@ describe('AuthService', () => {
       expect(service.isAuthenticated()).toBe(false);
     });
   });
+
+  describe('ensureSessionRestored', () => {
+    it('deve aguardar getSession() uma única vez e restaurar sessão ativa em currentUser e accessToken (CA10)', async () => {
+      let resolveGetSession!: (value: { data: { session: Session | null }; error: null }) => void;
+      const getSessionPromise = new Promise<{ data: { session: Session | null }; error: null }>(
+        (resolve) => {
+          resolveGetSession = resolve;
+        }
+      );
+
+      TestBed.resetTestingModule();
+      mockAuth.getSession = vi.fn().mockReturnValue(getSessionPromise);
+
+      TestBed.configureTestingModule({
+        providers: [
+          AuthService,
+          {
+            provide: SupabaseService,
+            useValue: {
+              client: {
+                auth: mockAuth,
+              },
+            },
+          },
+        ],
+      });
+
+      const freshService = TestBed.inject(AuthService);
+      expect(freshService.isAuthenticated()).toBe(false);
+
+      const firstRestore = freshService.ensureSessionRestored();
+      const secondRestore = freshService.ensureSessionRestored();
+
+      resolveGetSession({ data: { session: mockSession }, error: null });
+      await Promise.all([firstRestore, secondRestore]);
+
+      expect(mockAuth.getSession).toHaveBeenCalledTimes(1);
+      expect(freshService.currentUser()).toEqual(expectedUser);
+      expect(freshService.accessToken()).toBe('jwt-access-token-123');
+      expect(freshService.isAuthenticated()).toBe(true);
+    });
+
+    it('deve tratar falha de rede em getSession() sem travar e manter estado desautenticado (CA14)', async () => {
+      TestBed.resetTestingModule();
+      mockAuth.getSession = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+
+      TestBed.configureTestingModule({
+        providers: [
+          AuthService,
+          {
+            provide: SupabaseService,
+            useValue: {
+              client: {
+                auth: mockAuth,
+              },
+            },
+          },
+        ],
+      });
+
+      const freshService = TestBed.inject(AuthService);
+
+      await expect(freshService.ensureSessionRestored()).resolves.toBeUndefined();
+      expect(freshService.currentUser()).toBeNull();
+      expect(freshService.accessToken()).toBeNull();
+      expect(freshService.isAuthenticated()).toBe(false);
+    });
+  });
 });
