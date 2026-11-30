@@ -1,6 +1,6 @@
 ---
 issue: 23
-status: rascunho   # rascunho | aprovada
+status: aprovada
 ---
 
 # US08 — Autenticação Real com Supabase, Proteção de Rotas e Envio de Token
