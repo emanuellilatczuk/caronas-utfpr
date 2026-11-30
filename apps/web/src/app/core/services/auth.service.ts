@@ -1,148 +1,190 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { LoginCredentials, RegisterData, User } from '../models/user.model';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
+import { Gender, LoginCredentials, RegisterData, User } from '../models/user.model';
+import { SupabaseService } from './supabase.service';
+
+const NETWORK_ERROR_MESSAGE =
+  'Não foi possível conectar ao servidor de autenticação. Tente novamente.';
+const INVALID_CREDENTIALS_MESSAGE = 'E-mail ou senha inválidos';
+const EMAIL_ALREADY_IN_USE_MESSAGE = 'Este e-mail já está em uso';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
-  private readonly http = inject(HttpClient, { optional: true });
-  private readonly apiUrl = 'http://localhost:3000/users';
+  private readonly supabase = inject(SupabaseService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly currentUser = signal<User | null>(null);
+  readonly accessToken = signal<string | null>(null);
   readonly isAuthenticated = computed(() => !!this.currentUser());
 
   constructor() {
-    this.restoreSession();
+    const {
+      data: { subscription },
+    } = this.supabase.client.auth.onAuthStateChange((_event, session) => {
+      this.syncSession(session);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      subscription.unsubscribe();
+    });
+
+    void this.restoreInitialSession();
   }
 
-  async register(data: RegisterData): Promise<User> {
-    if (!this.http) {
-      throw new Error('HttpClient não disponível');
-    }
-
+  async register(data: RegisterData): Promise<{ user: User; sessionActive: boolean }> {
     try {
-      const existing = await firstValueFrom(
-        this.http.get<User[]>(this.apiUrl, {
-          params: { email: data.email },
-        })
-      );
-
-      if (existing && existing.length > 0) {
-        throw new Error('Este e-mail já está em uso');
-      }
-
-      const id = typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `user-${Date.now()}`;
-
-      const newRecord = {
-        id,
-        name: data.name,
+      const { data: authData, error } = await this.supabase.client.auth.signUp({
         email: data.email,
         password: data.password,
-        gender: data.gender,
-        created_at: new Date().toISOString(),
+        options: {
+          data: {
+            name: data.name,
+            gender: data.gender,
+          },
+        },
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (!authData.user) {
+        throw new Error(NETWORK_ERROR_MESSAGE);
+      }
+
+      if (authData.session) {
+        this.syncSession(authData.session);
+      }
+
+      return {
+        user: this.mapSupabaseUser(authData.user),
+        sessionActive: !!authData.session,
       };
-
-      const created = await firstValueFrom(
-        this.http.post<User & { password?: string }>(this.apiUrl, newRecord)
-      );
-
-      const user: User = {
-        id: created.id,
-        name: created.name,
-        email: created.email,
-        gender: created.gender,
-        avatar_url: created.avatar_url,
-        created_at: created.created_at,
-      };
-
-      this.saveSession(`passai-token-${user.id}`, user);
-      return user;
     } catch (error) {
-      this.handleError(error);
+      this.translateAndThrow(error);
     }
   }
 
   async login(credentials: LoginCredentials): Promise<User> {
-    if (!this.http) {
-      throw new Error('HttpClient não disponível');
-    }
-
     try {
-      const users = await firstValueFrom(
-        this.http.get<(User & { password?: string })[]>(this.apiUrl, {
-          params: { email: credentials.email },
-        })
-      );
+      const { data: authData, error } = await this.supabase.client.auth.signInWithPassword({
+        email: credentials.email,
+        password: credentials.password,
+      });
 
-      const matchedUser = users?.[0];
-
-      if (!matchedUser || matchedUser.password !== credentials.password) {
-        throw new Error('E-mail ou senha inválidos');
+      if (error) {
+        throw error;
       }
 
-      const user: User = {
-        id: matchedUser.id,
-        name: matchedUser.name,
-        email: matchedUser.email,
-        gender: matchedUser.gender,
-        avatar_url: matchedUser.avatar_url,
-        created_at: matchedUser.created_at,
-      };
+      if (!authData.user || !authData.session) {
+        throw new Error(INVALID_CREDENTIALS_MESSAGE);
+      }
 
-      this.saveSession(`passai-token-${user.id}`, user);
-      return user;
+      this.syncSession(authData.session);
+      return this.mapSupabaseUser(authData.user);
     } catch (error) {
-      this.handleError(error);
+      this.translateAndThrow(error);
     }
   }
 
-  logout(): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem('passai_token');
-      localStorage.removeItem('passai_user');
+  async logout(): Promise<void> {
+    try {
+      await this.supabase.client.auth.signOut();
+    } finally {
+      this.syncSession(null);
     }
+  }
+
+  private async restoreInitialSession(): Promise<void> {
+    try {
+      const { data } = await this.supabase.client.auth.getSession();
+      this.syncSession(data.session ?? null);
+    } catch {
+      this.syncSession(null);
+    }
+  }
+
+  private syncSession(session: Session | null): void {
+    if (session?.user) {
+      this.currentUser.set(this.mapSupabaseUser(session.user));
+      this.accessToken.set(session.access_token);
+      return;
+    }
+
     this.currentUser.set(null);
+    this.accessToken.set(null);
   }
 
-  private restoreSession(): void {
-    if (typeof localStorage !== 'undefined') {
-      const savedUser = localStorage.getItem('passai_user');
-      if (savedUser) {
-        try {
-          const user = JSON.parse(savedUser) as User;
-          this.currentUser.set(user);
-        } catch {
-          localStorage.removeItem('passai_user');
-          localStorage.removeItem('passai_token');
-        }
-      }
-    }
+  private mapSupabaseUser(supabaseUser: SupabaseUser): User {
+    const metadata = supabaseUser.user_metadata ?? {};
+    const rawGender = metadata['gender'];
+    const gender: Gender =
+      rawGender === 'female' || rawGender === 'male' || rawGender === 'other'
+        ? rawGender
+        : 'other';
+
+    return {
+      id: supabaseUser.id,
+      name: typeof metadata['name'] === 'string' ? metadata['name'] : '',
+      email: supabaseUser.email ?? '',
+      gender,
+      avatar_url: typeof metadata['avatar_url'] === 'string' ? metadata['avatar_url'] : undefined,
+      created_at: supabaseUser.created_at,
+    };
   }
 
-  private saveSession(token: string, user: User): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('passai_token', token);
-      localStorage.setItem('passai_user', JSON.stringify(user));
-    }
-    this.currentUser.set(user);
-  }
-
-  private handleError(error: unknown): never {
-    if (error instanceof Error && (error.message === 'Este e-mail já está em uso' || error.message === 'E-mail ou senha inválidos')) {
+  private translateAndThrow(error: unknown): never {
+    if (
+      error instanceof Error &&
+      (error.message === NETWORK_ERROR_MESSAGE ||
+        error.message === INVALID_CREDENTIALS_MESSAGE ||
+        error.message === EMAIL_ALREADY_IN_USE_MESSAGE)
+    ) {
       throw error;
     }
 
-    if (error instanceof HttpErrorResponse || (typeof error === 'object' && error !== null && 'status' in error)) {
-      const status = (error as { status?: number }).status;
-      if (status === 0 || (typeof status === 'number' && status >= 500)) {
-        throw new Error('Servidor indisponível. Verifique se a API está em execução');
-      }
+    const errObj = (typeof error === 'object' && error !== null ? error : {}) as {
+      name?: string;
+      message?: string;
+      status?: number;
+      code?: string;
+    };
+    const message = (errObj.message ?? '').toLowerCase();
+    const code = (errObj.code ?? '').toLowerCase();
+
+    if (
+      errObj.name === 'AuthRetryableFetchError' ||
+      errObj.status === 0 ||
+      error instanceof TypeError ||
+      message.includes('failed to fetch') ||
+      message.includes('fetch failed') ||
+      message.includes('networkerror') ||
+      message.includes('network request failed') ||
+      message.includes('timeout') ||
+      message.includes('load failed')
+    ) {
+      throw new Error(NETWORK_ERROR_MESSAGE);
     }
 
-    throw error;
+    if (code === 'invalid_credentials' || message.includes('invalid login credentials')) {
+      throw new Error(INVALID_CREDENTIALS_MESSAGE);
+    }
+
+    if (
+      code === 'user_already_exists' ||
+      code === 'email_exists' ||
+      message.includes('already registered') ||
+      message.includes('already exists')
+    ) {
+      throw new Error(EMAIL_ALREADY_IN_USE_MESSAGE);
+    }
+
+    if (error instanceof Error) {
+      throw error;
+    }
+
+    throw new Error(errObj.message || 'Erro de autenticação');
   }
 }
