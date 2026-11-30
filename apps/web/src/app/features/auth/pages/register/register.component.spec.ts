@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router, ActivatedRoute } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -11,7 +11,6 @@ describe('RegisterComponent', () => {
   let fixture: ComponentFixture<RegisterComponent>;
   let router: Router;
   let authServiceSpy: { register: ReturnType<typeof vi.fn> };
-  let mockActivatedRoute: { snapshot: { queryParams: Record<string, string> } };
 
   const mockUser: User = {
     id: 'user-1',
@@ -23,11 +22,7 @@ describe('RegisterComponent', () => {
 
   beforeEach(async () => {
     authServiceSpy = {
-      register: vi.fn().mockResolvedValue(mockUser),
-    };
-
-    mockActivatedRoute = {
-      snapshot: { queryParams: {} },
+      register: vi.fn().mockResolvedValue({ user: mockUser, sessionActive: true }),
     };
 
     await TestBed.configureTestingModule({
@@ -35,7 +30,6 @@ describe('RegisterComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authServiceSpy },
-        { provide: ActivatedRoute, useValue: mockActivatedRoute },
       ],
     }).compileComponents();
 
@@ -43,6 +37,7 @@ describe('RegisterComponent', () => {
     component = fixture.componentInstance;
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -62,28 +57,32 @@ describe('RegisterComponent', () => {
     expect(submitBtn.disabled).toBe(true);
   });
 
-  it('deve exibir mensagem de erro para e-mail não institucional (CA4)', () => {
+  it('deve exibir mensagem de erro e destaque visual para e-mail não institucional (CA3)', () => {
     const emailControl = component.form.controls.email;
     emailControl.setValue('usuario@gmail.com');
     emailControl.markAsTouched();
     fixture.detectChanges();
 
     expect(emailControl.hasError('nonUtfprEmail')).toBe(true);
+    expect(component.form.invalid).toBe(true);
+    const emailInput = fixture.debugElement.query(By.css('#email')).nativeElement as HTMLInputElement;
+    expect(emailInput.classList.contains('ring-perigo')).toBe(true);
     const errorEl = fixture.debugElement.query(By.css('[data-testid="error-email"]'));
     expect(errorEl).toBeTruthy();
     expect(errorEl.nativeElement.textContent).toContain('domínios institucionais da UTFPR');
   });
 
-  it('deve exibir erro para senha com menos de 8 caracteres (CA5)', () => {
+  it('deve exibir "A senha deve ter pelo menos 8 caracteres" para senha curta (CA4)', () => {
     const passControl = component.form.controls.password;
-    passControl.setValue('12345');
+    passControl.setValue('1234567');
     passControl.markAsTouched();
     fixture.detectChanges();
 
     expect(passControl.hasError('minlength')).toBe(true);
+    expect(component.form.invalid).toBe(true);
     const errorEl = fixture.debugElement.query(By.css('[data-testid="error-password"]'));
     expect(errorEl).toBeTruthy();
-    expect(errorEl.nativeElement.textContent).toContain('mínimo 8 caracteres');
+    expect(errorEl.nativeElement.textContent).toContain('A senha deve ter pelo menos 8 caracteres');
   });
 
   it('deve exibir erro quando a confirmação de senha divergir da senha (CA5)', () => {
@@ -136,9 +135,7 @@ describe('RegisterComponent', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
   });
 
-  it('deve redirecionar para returnUrl após cadastro com sucesso caso parâmetro exista (CA1)', async () => {
-    mockActivatedRoute.snapshot.queryParams = { returnUrl: '/rides/42' };
-
+  it('deve cadastrar com sucesso com sessão ativa e sempre redirecionar para /home (CA1)', async () => {
     component.form.setValue({
       name: 'Ana UTFPR',
       email: 'ana@alunos.utfpr.edu.br',
@@ -150,7 +147,30 @@ describe('RegisterComponent', () => {
 
     await component.onSubmit();
 
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/rides/42');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/home');
+  });
+
+  it('deve exibir mensagem informativa e redirecionar para /login quando sessionActive === false (CA7)', async () => {
+    authServiceSpy.register.mockResolvedValue({ user: mockUser, sessionActive: false });
+
+    component.form.setValue({
+      name: 'Ana UTFPR',
+      email: 'ana@alunos.utfpr.edu.br',
+      password: 'senhaSegura123',
+      confirmPassword: 'senhaSegura123',
+      gender: 'female',
+    });
+    fixture.detectChanges();
+
+    await component.onSubmit();
+    fixture.detectChanges();
+
+    const infoEl = fixture.debugElement.query(By.css('[data-testid="alert-info"]'));
+    expect(infoEl).toBeTruthy();
+    expect(infoEl.nativeElement.textContent).toContain('e-mail');
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], {
+      state: { infoMessage: 'Cadastro realizado! Verifique seu e-mail para confirmar a conta.' },
+    });
   });
 
   it('deve exibir "Este e-mail já está em uso" e limpar apenas os campos de senha (CA3)', async () => {
@@ -182,9 +202,9 @@ describe('RegisterComponent', () => {
     expect(component.form.value.gender).toBe('female');
   });
 
-  it('deve exibir mensagem de servidor indisponível e manter todos os campos preenchidos (CA9)', async () => {
+  it('deve exibir erro de rede do Supabase e manter todos os campos preenchidos (CA14)', async () => {
     authServiceSpy.register.mockRejectedValue(
-      new Error('Servidor indisponível. Verifique se a API está em execução')
+      new Error('Não foi possível conectar ao servidor de autenticação. Tente novamente.')
     );
 
     component.form.setValue({
@@ -199,10 +219,14 @@ describe('RegisterComponent', () => {
     await component.onSubmit();
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toBe('Servidor indisponível. Verifique se a API está em execução');
+    expect(component.errorMessage()).toBe(
+      'Não foi possível conectar ao servidor de autenticação. Tente novamente.'
+    );
     const alertEl = fixture.debugElement.query(By.css('[data-testid="alert-error"]'));
     expect(alertEl).toBeTruthy();
-    expect(alertEl.nativeElement.textContent).toContain('Servidor indisponível');
+    expect(alertEl.nativeElement.textContent).toContain(
+      'Não foi possível conectar ao servidor de autenticação. Tente novamente.'
+    );
 
     // Todos os campos mantidos
     expect(component.form.value.name).toBe('Carlos UTFPR');

@@ -39,7 +39,7 @@
   - Teste primeiro: Criar `error.interceptor.spec.ts` provando que respostas HTTP `401` da API acionam `authService.logout()` e navegam para `/login`, enquanto outros códigos de erro (`404`, `500`) propagam normalmente; validar que `app.config.ts` provê `provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))`. Falha antes da criação e registro do interceptor.
   - Arquivos previstos: `apps/web/src/app/core/interceptors/error.interceptor.ts`, `apps/web/src/app/core/interceptors/error.interceptor.spec.ts`, `apps/web/src/app/app.config.ts`
 
-- [ ] **Tarefa 5 — Atualizar RegisterComponent e LoginComponent para fluxos do Supabase**
+- [x] **Tarefa 5 — Atualizar RegisterComponent e LoginComponent para fluxos do Supabase**
   - Cobre: CA1, CA2, CA3, CA4, CA7, CA14
   - Teste primeiro: Atualizar `register.component.spec.ts` e `login.component.spec.ts` para provar: bloqueio de e-mail fora de `@alunos.utfpr.edu.br` / `@utfpr.edu.br`, bloqueio de senha com menos de 8 caracteres (`"A senha deve ter pelo menos 8 caracteres"`), redirecionamento para `/home` após login/cadastro com sessão ativa, exibição de erro de rede do Supabase e tratamento do fallback `sessionActive === false` no cadastro (mensagem informativa em português + navegação para `/login`). Falha antes do ajuste do contrato de `register()` e redirecionamento.
   - Arquivos previstos: `apps/web/src/app/features/auth/pages/register/register.component.ts`, `apps/web/src/app/features/auth/pages/register/register.component.html`, `apps/web/src/app/features/auth/pages/register/register.component.spec.ts`, `apps/web/src/app/features/auth/pages/login/login.component.ts`, `apps/web/src/app/features/auth/pages/login/login.component.spec.ts`
