@@ -27,7 +27,7 @@ export class ProfileMenuComponent {
   });
 
   async logout(): Promise<void> {
-    this.authService.logout();
+    await this.authService.logout();
     await this.router.navigate(['/login']);
   }
 }

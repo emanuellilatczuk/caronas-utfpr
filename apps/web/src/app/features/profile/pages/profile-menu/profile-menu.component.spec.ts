@@ -36,7 +36,12 @@ describe('ProfileMenuComponent', () => {
         ...appConfig.providers,
         {
           provide: AuthService,
-          useValue: { currentUser, isAuthenticated: signal(true), logout: vi.fn() },
+          useValue: {
+            currentUser,
+            isAuthenticated: signal(true),
+            ensureSessionRestored: vi.fn().mockResolvedValue(undefined),
+            logout: vi.fn(),
+          },
         },
         {
           provide: SavedRouteService,
@@ -142,5 +147,35 @@ describe('ProfileMenuComponent', () => {
     )).toBe(true);
     expect(savedRoutes.id()).toBe('example-route');
     expect(savedRoutes.savedRouteForm.controls.name.value).toBe('Casa — UTFPR');
+  });
+
+  it('aguarda authService.logout() concluir antes de navegar para /login ao clicar em Sair (CA13)', async () => {
+    const authService = TestBed.inject(AuthService) as unknown as {
+      logout: ReturnType<typeof vi.fn>;
+    };
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    let resolveLogout!: () => void;
+    authService.logout.mockReturnValue(
+      new Promise<void>((resolve) => {
+        resolveLogout = resolve;
+      }),
+    );
+
+    const logoutButton = fixture.nativeElement.querySelector('header button') as HTMLButtonElement;
+    expect(logoutButton.textContent).toContain('Sair');
+
+    logoutButton.click();
+    await Promise.resolve();
+
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    resolveLogout();
+    await Promise.resolve();
+    await fixture.whenStable();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
 });

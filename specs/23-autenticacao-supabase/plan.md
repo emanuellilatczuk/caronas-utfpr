@@ -44,7 +44,7 @@
   - Teste primeiro: Atualizar `register.component.spec.ts` e `login.component.spec.ts` para provar: bloqueio de e-mail fora de `@alunos.utfpr.edu.br` / `@utfpr.edu.br`, bloqueio de senha com menos de 8 caracteres (`"A senha deve ter pelo menos 8 caracteres"`), redirecionamento para `/home` após login/cadastro com sessão ativa, exibição de erro de rede do Supabase e tratamento do fallback `sessionActive === false` no cadastro (mensagem informativa em português + navegação para `/login`). Falha antes do ajuste do contrato de `register()` e redirecionamento.
   - Arquivos previstos: `apps/web/src/app/features/auth/pages/register/register.component.ts`, `apps/web/src/app/features/auth/pages/register/register.component.html`, `apps/web/src/app/features/auth/pages/register/register.component.spec.ts`, `apps/web/src/app/features/auth/pages/login/login.component.ts`, `apps/web/src/app/features/auth/pages/login/login.component.spec.ts`
 
-- [ ] **Tarefa 6 — Validar ausência de usuário fixo/mockado e fluxo de logout integrado**
+- [x] **Tarefa 6 — Validar ausência de usuário fixo/mockado e fluxo de logout integrado**
   - Cobre: CA8, CA10, CA13
   - Teste primeiro: Validar em `profile-menu.component.spec.ts` e nas suítes existentes que o logout aciona `await authService.logout()` e navega para `/login`, e verificar que nenhum componente ou serviço lê usuário fixo/hardcoded nem chaves legadas (`passai_user`/`passai_token`) do `localStorage`, consumindo exclusivamente `authService.currentUser()`.
   - Arquivos previstos: `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.ts`, `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.spec.ts`
