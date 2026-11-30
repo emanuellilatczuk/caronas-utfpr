@@ -34,7 +34,7 @@
   - Teste primeiro: Criar `auth.interceptor.spec.ts` usando `HttpTestingController` para provar que requisições destinadas a `environment.apiUrl` recebem `Authorization: Bearer <token>` quando há sessão ativa, enquanto requisições para URLs externas (ex.: `https://viacep.com.br/ws/...`) ou sem token não recebem o cabeçalho `Authorization`. Falha porque o interceptor ainda não existe.
   - Arquivos previstos: `apps/web/src/app/core/interceptors/auth.interceptor.ts`, `apps/web/src/app/core/interceptors/auth.interceptor.spec.ts`
 
-- [ ] **Tarefa 4 — Implementar errorInterceptor para HTTP 401 e registrar interceptors no appConfig**
+- [x] **Tarefa 4 — Implementar errorInterceptor para HTTP 401 e registrar interceptors no appConfig**
   - Cobre: CA12, CA11
   - Teste primeiro: Criar `error.interceptor.spec.ts` provando que respostas HTTP `401` da API acionam `authService.logout()` e navegam para `/login`, enquanto outros códigos de erro (`404`, `500`) propagam normalmente; validar que `app.config.ts` provê `provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))`. Falha antes da criação e registro do interceptor.
   - Arquivos previstos: `apps/web/src/app/core/interceptors/error.interceptor.ts`, `apps/web/src/app/core/interceptors/error.interceptor.spec.ts`, `apps/web/src/app/app.config.ts`
