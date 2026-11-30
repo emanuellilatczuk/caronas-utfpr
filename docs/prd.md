@@ -202,6 +202,27 @@
 
 ---
 
+### US08 — Autenticação Real com Supabase, Proteção de Rotas e Envio de Token · `Must Have` · `M` · Status: `Ready`
+
+**Como** Visitante ou Usuário autenticado,  
+**eu quero** criar conta e realizar login utilizando a autenticação real do Supabase, com proteção automática das telas internas e envio do token JWT nas requisições,  
+**para que** minha sessão seja persistida e validada de forma segura sem depender de usuários simulados.
+
+**Critérios de aceite:**
+
+- [ ] **Dado** que sou um Visitante na tela de cadastro, **quando** preencho meus dados (nome completo, e-mail institucional, senha com no mínimo 8 caracteres e gênero) e envio, **então** o sistema cria minha conta no Supabase Auth, inicia minha sessão e redireciona para `/home`.
+- [ ] **Dado** que sou um Usuário cadastrado na tela de login, **quando** informo e-mail e senha válidos e clico em "Entrar", **então** o sistema autentica via Supabase Auth e redireciona para `/home`.
+- [ ] **Dado** que estou na tela de login, **quando** informo credenciais inválidas no login, **então** o sistema exibe "E-mail ou senha inválidos" em português sem indicar qual campo falhou.
+- [ ] **Dado** que estou na tela de cadastro, **quando** tento cadastrar um e-mail já existente no Supabase Auth, **então** o sistema exibe "Este e-mail já está em uso" e preserva os demais campos preenchidos.
+- [ ] **Dado** que sou um Visitante não autenticado, **quando** tento acessar diretamente uma rota interna (como `/home`, `/profile`, `/profile/saved-routes`), **então** o guard bloqueia o acesso e redireciona para `/login`.
+- [ ] **Dado** que estou autenticado, **quando** recarrego a página (`F5`), **então** minha sessão é restaurada automaticamente sem me desconectar.
+- [ ] **Dado** que estou autenticado, **quando** o aplicativo dispara requisições HTTP para a API, **então** o interceptor anexa o cabeçalho `Authorization: Bearer <token>` contendo o JWT emitido pelo Supabase.
+- [ ] **Dado** que estou autenticado, **quando** clico em sair (logout), **então** a sessão é encerrada no Supabase Auth e sou redirecionado para `/login`.
+
+**Regras relacionadas:** RN01, RN02, RN03
+
+---
+
 ## 🛡️ 5. Regras de Negócio (Constraints)
 
 | ID | Regra |
