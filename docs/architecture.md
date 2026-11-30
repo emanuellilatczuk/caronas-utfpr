@@ -65,8 +65,8 @@
 - **Componente não fala com o servidor:** Todo acesso a dados e chamadas externas passam obrigatoriamente por **Services** em `core/services/` injetados via `inject()` (ID15). Nenhuma tela ou componente realiza chamadas HTTP ou interage diretamente com o SDK do banco.
 - **Isolamento da troca de dados (E2 → E3):** A substituição do `HttpClient`/json-server pelo cliente Supabase é restrita e encapsulada nos arquivos de Service. A interface pública, métodos e Signals consumidos pelos componentes permanecem idênticos.
 - **Autenticação e Sessão JWT (ID21):**
-  - No MVP: `AuthService` simula sessão armazenando token fake e perfil de usuário no `localStorage`.
-  - Na E3: `AuthService` conecta ao Supabase Auth, gerenciando JWT, refresh token e sessão persistida.
+  - `AuthService` integra-se ao **Supabase Auth** (`@supabase/supabase-js`) para cadastro e login com e-mail e senha, gerenciando o token **JWT** (`access_token`), refresh token e persistência da sessão via `onAuthStateChange` e Angular Signals.
+  - Os guards (`authGuard` e `guestGuard`) validam a sessão ativa antes da navegação, enquanto o `authInterceptor` anexa o cabeçalho `Authorization: Bearer <token>` às requisições HTTP.
 - **Interceptors Funcionais (ID23):**
   - `authInterceptor`: Interceptor funcional provido em `app.config.ts` que injeta o cabeçalho `Authorization: Bearer <token>` em todas as requisições autenticadas.
   - `errorInterceptor`: Interceptor funcional que captura respostas HTTP de erro (401, 403, 404, 500), padroniza notificações ao usuário e redireciona para login em caso de sessão expirada.
@@ -290,14 +290,14 @@ erDiagram
 
 ### 🔒 5.3. Segredos e Ambientes
 
-> Chaves do BaaS: a *anon key* do Supabase é pública por design e vive nos arquivos de ambiente do frontend (`environment.ts`). A integridade e segurança dos dados são garantidas por regras de **Row Level Security (RLS)** no banco de dados.  
+> Chaves do BaaS: a chave publicável (*anon / publishable key*) do Supabase é pública por design e reside nos arquivos de ambiente do frontend (`apps/web/src/environments/environment.ts` e `environment.development.ts`). A integridade e segurança dos dados são garantidas por regras de **Row Level Security (RLS)** no banco de dados.  
 > **Chaves mestras ou service role keys NUNCA são expostas ou comitadas no repositório.**
 
 | Fase | Aplicação roda em | Fonte de dados | Configuração de URL / Chave |
 | :--- | :----------------- | :------------- | :-------------------------- |
-| **Local (E2 / MVP)** | `ng serve` (localhost:4200) | json-server (`apps/api/db.json` na porta 3000) | `apiUrl: 'http://localhost:3000'` em `environment.development.ts` |
-| **Local (E3)** | `ng serve` (localhost:4200) | Supabase (Projeto Dev / Local) | `supabaseUrl` + `supabaseAnonKey` em `environment.development.ts` |
-| **Produção (E3)** | Vercel ou Render (HTTPS) | Supabase (Projeto Cloud Produção) | `supabaseUrl` + `supabaseAnonKey` injetados no build em `environment.ts` |
+| **Local (Transição Auth)** | `ng serve` (localhost:4200) | Auth: Supabase / Dados: json-server (`apps/api/db.json` na porta 3000) | `apiUrl`, `supabaseUrl` e `supabaseKey` em `environment.development.ts` |
+| **Local (E3 Completo)** | `ng serve` (localhost:4200) | Supabase (Projeto Cloud) | `supabaseUrl` + `supabaseKey` em `environment.development.ts` |
+| **Produção (E3)** | Vercel ou Render (HTTPS) | Supabase (Projeto Cloud Produção) | `supabaseUrl` + `supabaseKey` injetados no build em `environment.ts` |
 
 ---
 
