@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LoginCredentials } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { utfprEmailValidator } from '../../../../core/validators/auth.validators';
@@ -14,11 +14,21 @@ export class LoginComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(this.readInitialInfoMessage());
   readonly showPassword = signal<boolean>(false);
+
+  private readInitialInfoMessage(): string | null {
+    const navState = this.router.currentNavigation()?.extras.state as
+      | { infoMessage?: unknown }
+      | undefined;
+    const historyState =
+      typeof history !== 'undefined' ? (history.state as { infoMessage?: unknown } | null) : null;
+    const raw = navState?.infoMessage ?? historyState?.infoMessage;
+    return typeof raw === 'string' && raw.length > 0 ? raw : null;
+  }
 
   togglePasswordVisibility(): void {
     this.showPassword.update((val) => !val);
@@ -37,6 +47,7 @@ export class LoginComponent {
 
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
 
     const formVal = this.form.getRawValue();
     const credentials: LoginCredentials = {
@@ -46,8 +57,7 @@ export class LoginComponent {
 
     try {
       await this.authService.login(credentials);
-      const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/home';
-      await this.router.navigateByUrl(returnUrl);
+      await this.router.navigateByUrl('/home');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Erro ao realizar login';
       this.errorMessage.set(msg);

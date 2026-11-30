@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Gender, RegisterData } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { passwordMatchValidator, utfprEmailValidator } from '../../../../core/validators/auth.validators';
@@ -14,10 +14,10 @@ export class RegisterComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(null);
 
   readonly form = this.fb.group(
     {
@@ -40,6 +40,7 @@ export class RegisterComponent {
 
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.infoMessage.set(null);
 
     const formVal = this.form.getRawValue();
     const data: RegisterData = {
@@ -50,9 +51,14 @@ export class RegisterComponent {
     };
 
     try {
-      await this.authService.register(data);
-      const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/home';
-      await this.router.navigateByUrl(returnUrl);
+      const { sessionActive } = await this.authService.register(data);
+      if (!sessionActive) {
+        const message = 'Cadastro realizado! Verifique seu e-mail para confirmar a conta.';
+        this.infoMessage.set(message);
+        await this.router.navigate(['/login'], { state: { infoMessage: message } });
+        return;
+      }
+      await this.router.navigateByUrl('/home');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Erro ao realizar cadastro';
       this.errorMessage.set(msg);

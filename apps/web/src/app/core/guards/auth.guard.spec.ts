@@ -5,14 +5,25 @@ import { authGuard, guestGuard } from './auth.guard';
 
 describe('Auth Guards', () => {
   let router: Router;
-  let authService: { isAuthenticated: () => boolean };
+  let isAuthenticatedState: boolean;
+  let ensureSessionRestoredSpy: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let authService: {
+    isAuthenticated: () => boolean;
+    ensureSessionRestored: () => Promise<void>;
+  };
 
   const dummyRoute = {} as ActivatedRouteSnapshot;
   const createMockState = (url: string): RouterStateSnapshot => ({ url } as RouterStateSnapshot);
 
-  const setupTestingModule = (isAuthenticated: boolean) => {
+  const setupTestingModule = (
+    isAuthenticated: boolean,
+    ensureSessionRestoredImpl: () => Promise<void> = () => Promise.resolve()
+  ) => {
+    isAuthenticatedState = isAuthenticated;
+    ensureSessionRestoredSpy = vi.fn(ensureSessionRestoredImpl);
     authService = {
-      isAuthenticated: () => isAuthenticated,
+      isAuthenticated: () => isAuthenticatedState,
+      ensureSessionRestored: ensureSessionRestoredSpy,
     };
 
     TestBed.resetTestingModule();
@@ -31,33 +42,76 @@ describe('Auth Guards', () => {
   });
 
   describe('authGuard', () => {
-    it('deve permitir acesso (retornar true) quando usuário estiver autenticado', () => {
+    it('deve permitir acesso (retornar true) quando usuário estiver autenticado', async () => {
       setupTestingModule(true);
 
-      const result = TestBed.runInInjectionContext(() =>
+      const result = await TestBed.runInInjectionContext(() =>
         authGuard(dummyRoute, createMockState('/home'))
       );
 
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
       expect(result).toBe(true);
     });
 
-    it('deve bloquear acesso e redirecionar para /login com returnUrl quando visitante não autenticado (CA7)', () => {
-      setupTestingModule(false);
+    it('deve aguardar ensureSessionRestored() antes de liberar acesso quando sessão é restaurada (CA10)', async () => {
+      let resolveRestore!: () => void;
+      const restorePromise = new Promise<void>((resolve) => {
+        resolveRestore = resolve;
+      });
+      setupTestingModule(false, () => restorePromise);
 
-      const result = TestBed.runInInjectionContext(() =>
+      const resultPromise = TestBed.runInInjectionContext(() =>
         authGuard(dummyRoute, createMockState('/home'))
       );
 
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
+
+      isAuthenticatedState = true;
+      resolveRestore();
+
+      const result = await resultPromise;
+      expect(result).toBe(true);
+    });
+
+    it('deve bloquear acesso e redirecionar para /login com returnUrl quando visitante não autenticado (CA8)', async () => {
+      setupTestingModule(false);
+
+      const result = await TestBed.runInInjectionContext(() =>
+        authGuard(dummyRoute, createMockState('/home'))
+      );
+
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
       expect(result instanceof UrlTree).toBe(true);
       const urlTree = result as UrlTree;
       const serialized = router.serializeUrl(urlTree);
       expect(serialized).toBe('/login?returnUrl=%2Fhome');
     });
 
-    it('deve preservar parâmetros de rota protegida original em returnUrl (CA7)', () => {
+    it('deve aguardar ensureSessionRestored() e redirecionar para /login quando não houver sessão (CA8, CA14)', async () => {
+      let resolveRestore!: () => void;
+      const restorePromise = new Promise<void>((resolve) => {
+        resolveRestore = resolve;
+      });
+      setupTestingModule(false, () => restorePromise);
+
+      const resultPromise = TestBed.runInInjectionContext(() =>
+        authGuard(dummyRoute, createMockState('/profile/saved-routes'))
+      );
+
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
+      resolveRestore();
+
+      const result = await resultPromise;
+      expect(result instanceof UrlTree).toBe(true);
+      expect(router.serializeUrl(result as UrlTree)).toBe(
+        '/login?returnUrl=%2Fprofile%2Fsaved-routes'
+      );
+    });
+
+    it('deve preservar parâmetros de rota protegida original em returnUrl (CA8)', async () => {
       setupTestingModule(false);
 
-      const result = TestBed.runInInjectionContext(() =>
+      const result = await TestBed.runInInjectionContext(() =>
         authGuard(dummyRoute, createMockState('/rides/123'))
       );
 
@@ -69,27 +123,67 @@ describe('Auth Guards', () => {
   });
 
   describe('guestGuard', () => {
-    it('deve permitir acesso (retornar true) para visitantes não autenticados', () => {
+    it('deve permitir acesso (retornar true) para visitantes não autenticados', async () => {
       setupTestingModule(false);
 
-      const result = TestBed.runInInjectionContext(() =>
+      const result = await TestBed.runInInjectionContext(() =>
         guestGuard(dummyRoute, createMockState('/login'))
       );
 
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
       expect(result).toBe(true);
     });
 
-    it('deve bloquear acesso e redirecionar para /home quando usuário já estiver autenticado (CA8)', () => {
+    it('deve aguardar ensureSessionRestored() e liberar /register para visitante não autenticado (CA10)', async () => {
+      let resolveRestore!: () => void;
+      const restorePromise = new Promise<void>((resolve) => {
+        resolveRestore = resolve;
+      });
+      setupTestingModule(false, () => restorePromise);
+
+      const resultPromise = TestBed.runInInjectionContext(() =>
+        guestGuard(dummyRoute, createMockState('/register'))
+      );
+
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
+      resolveRestore();
+
+      const result = await resultPromise;
+      expect(result).toBe(true);
+    });
+
+    it('deve bloquear acesso e redirecionar para /home quando usuário já estiver autenticado (CA9)', async () => {
       setupTestingModule(true);
 
-      const result = TestBed.runInInjectionContext(() =>
+      const result = await TestBed.runInInjectionContext(() =>
         guestGuard(dummyRoute, createMockState('/login'))
       );
 
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
       expect(result instanceof UrlTree).toBe(true);
       const urlTree = result as UrlTree;
       const serialized = router.serializeUrl(urlTree);
       expect(serialized).toBe('/home');
+    });
+
+    it('deve aguardar ensureSessionRestored() antes de redirecionar usuário autenticado para /home (CA9, CA10)', async () => {
+      let resolveRestore!: () => void;
+      const restorePromise = new Promise<void>((resolve) => {
+        resolveRestore = resolve;
+      });
+      setupTestingModule(false, () => restorePromise);
+
+      const resultPromise = TestBed.runInInjectionContext(() =>
+        guestGuard(dummyRoute, createMockState('/login'))
+      );
+
+      expect(ensureSessionRestoredSpy).toHaveBeenCalledTimes(1);
+      isAuthenticatedState = true;
+      resolveRestore();
+
+      const result = await resultPromise;
+      expect(result instanceof UrlTree).toBe(true);
+      expect(router.serializeUrl(result as UrlTree)).toBe('/home');
     });
   });
 });

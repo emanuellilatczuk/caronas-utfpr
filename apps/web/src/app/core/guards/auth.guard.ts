@@ -4,12 +4,14 @@ import { AuthService } from '../services/auth.service';
 
 /**
  * Guarda funcional que protege rotas privadas:
- * Se o usuário não estiver autenticado, bloqueia o acesso e redireciona
- * para /login?returnUrl=<rota-solicitada> (CA7).
+ * Aguarda a restauração da sessão do Supabase e, se o usuário não estiver
+ * autenticado, bloqueia o acesso e redireciona para /login?returnUrl=<rota-solicitada> (CA8, CA10).
  */
-export const authGuard: CanActivateFn = (_route, state) => {
+export const authGuard: CanActivateFn = async (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+
+  await authService.ensureSessionRestored();
 
   if (authService.isAuthenticated()) {
     return true;
@@ -22,12 +24,14 @@ export const authGuard: CanActivateFn = (_route, state) => {
 
 /**
  * Guarda funcional que protege rotas de visitantes (/login, /register):
- * Se o usuário já estiver autenticado, intercepta a navegação e o redireciona
- * para /home (CA8).
+ * Aguarda a restauração da sessão do Supabase e, se o usuário já estiver
+ * autenticado, intercepta a navegação e o redireciona para /home (CA9, CA10).
  */
-export const guestGuard: CanActivateFn = () => {
+export const guestGuard: CanActivateFn = async () => {
   const authService = inject(AuthService);
   const router = inject(Router);
+
+  await authService.ensureSessionRestored();
 
   if (!authService.isAuthenticated()) {
     return true;

@@ -27,6 +27,19 @@
       </div>
     }
 
+    @if (infoMessage()) {
+      <div
+        data-testid="alert-info"
+        class="mb-4 p-3 rounded-xl bg-primaria/10 border border-primaria/20 text-primaria text-xs flex items-start gap-2"
+        role="status"
+      >
+        <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="font-medium">{{ infoMessage() }}</span>
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4" novalidate>
       <div>
         <label for="email" class="block text-xs font-bold text-texto mb-1.5">
@@ -43,6 +56,8 @@
             type="email"
             formControlName="email"
             placeholder="seu.nome@alunos.utfpr.edu.br"
+            [class.ring-2]="form.controls.email.touched && form.controls.email.invalid"
+            [class.ring-perigo]="form.controls.email.touched && form.controls.email.invalid"
             class="w-full pl-10 pr-3.5 py-3 rounded-xl bg-fundo border-0 text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria text-sm transition"
           />
         </div>
