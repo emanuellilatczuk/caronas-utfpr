@@ -27,7 +27,7 @@
   - Teste primeiro: `vehicle.validators.spec.ts` prova que `normalizePlate` remove espaços/hífens e converte para maiúsculas, aceita placa antiga (`AAA0000`/`AAA-0000`) e Mercosul (`AAA0A00`), rejeita formatos inválidos, e valida campos obrigatórios e faixa de vagas de 1 a 6 (falha antes da criação dos arquivos).
   - Arquivos previstos: `apps/web/src/app/core/models/vehicle.model.ts`, `apps/web/src/app/core/validators/vehicle.validators.ts`, `apps/web/src/app/core/validators/vehicle.validators.spec.ts`
 
-- [ ] **Tarefa 2 — Implementar `VehicleService` com CRUD, unicidade de placa e bloqueio por caronas ativas**
+- [x] **Tarefa 2 — Implementar `VehicleService` com CRUD, unicidade de placa e bloqueio por caronas ativas**
   - Cobre: CA1, CA2, CA3, CA4, CA6, CA8, CA9
   - Teste primeiro: `vehicle.service.spec.ts` prova listagem por `user_id`, criação com placa normalizada, bloqueio de placa duplicada (`"Esta placa já está cadastrada"`), bloqueio de edição/exclusão quando há carona `open` ou `in_progress` vinculada (`"Não é possível alterar ou remover este veículo pois ele possui caronas agendadas. Cancele as caronas vinculadas antes de prosseguir"`), liberação quando só há `completed`/`cancelled`, e propagação de erro HTTP (falha antes de `VehicleService`).
   - Arquivos previstos: `apps/web/src/app/core/services/vehicle.service.ts`, `apps/web/src/app/core/services/vehicle.service.spec.ts`
