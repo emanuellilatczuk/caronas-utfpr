@@ -19,7 +19,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Criar validadores de carona**
+- [x] **Tarefa 1 — Criar validadores de carona**
   - Cobre: passo técnico para CA8, CA9 e CA11
   - Teste primeiro: `ride.validators.spec.ts` prova data passada/igual → erro, 0 e 7 vagas → erro, vagas > `seats` → erro, texto com só espaços ou com mais de 120 caracteres → erro. Falha porque o arquivo não existe.
   - Arquivos previstos: `core/validators/ride.validators.ts` (+ spec)
