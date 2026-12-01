@@ -32,6 +32,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'rides/new',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/ride-form/ride-form.component').then(
+        (m) => m.RideFormComponent
+      ),
+  },
+  {
       path: 'profile',
       canActivate: [authGuard],
       loadComponent: () =>

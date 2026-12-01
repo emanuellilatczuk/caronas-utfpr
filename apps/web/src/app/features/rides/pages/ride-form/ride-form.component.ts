@@ -1,0 +1,66 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { RideService } from '../../../../core/services/ride.service';
+import { VehicleService } from '../../../../core/services/vehicle.service';
+import {
+  futureDateTime,
+  seatsRange,
+  seatsWithinVehicle,
+  trimmedLength,
+} from '../../../../core/validators/ride.validators';
+
+@Component({
+  selector: 'app-ride-form',
+  imports: [ReactiveFormsModule, RouterLink],
+  templateUrl: './ride-form.component.html',
+})
+export class RideFormComponent implements OnInit {
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly rideService = inject(RideService);
+  private readonly vehicleService = inject(VehicleService);
+  private readonly router = inject(Router);
+
+  readonly vehicles = this.vehicleService.vehicles;
+  readonly submitting = signal(false);
+
+  readonly form = this.fb.group(
+    {
+      origin: ['', [Validators.required, trimmedLength(3, 120)]],
+      destination: ['', [Validators.required, trimmedLength(3, 120)]],
+      meeting_point: ['', [Validators.required, trimmedLength(3, 120)]],
+      departure_time: ['', [Validators.required, futureDateTime()]],
+      total_seats: this.fb.control<number | null>(null, [Validators.required, seatsRange(1, 6)]),
+      vehicle_id: ['', [Validators.required]],
+    },
+    { validators: seatsWithinVehicle(() => this.vehicles()) },
+  );
+
+  async ngOnInit(): Promise<void> {
+    await this.vehicleService.getVehicles();
+  }
+
+  async onSubmit(): Promise<void> {
+    if (this.form.invalid || this.submitting()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.submitting.set(true);
+    const raw = this.form.getRawValue();
+
+    try {
+      await this.rideService.createRide({
+        origin: raw.origin,
+        destination: raw.destination,
+        meeting_point: raw.meeting_point,
+        departure_time: raw.departure_time,
+        total_seats: Number(raw.total_seats),
+        vehicle_id: raw.vehicle_id,
+      });
+      await this.router.navigateByUrl('/rides');
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+}

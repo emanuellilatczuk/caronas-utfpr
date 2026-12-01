@@ -1,0 +1,171 @@
+<div class="min-h-screen bg-fundo px-4 py-6 pb-24 sm:px-6">
+  <main class="mx-auto max-w-2xl space-y-6">
+    <div class="flex items-center gap-3.5">
+      <a
+        routerLink="/home"
+        aria-label="Voltar para o início"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-texto shadow-sm transition-colors hover:bg-primaria hover:text-texto-inverso focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+        >
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+      </a>
+
+      <h1 class="font-display text-xl font-bold tracking-tight text-texto sm:text-2xl">
+        Oferecer Carona
+      </h1>
+    </div>
+
+    <section
+      class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
+      aria-labelledby="ride-form-title"
+    >
+      <div class="mb-5">
+        <h2
+          id="ride-form-title"
+          class="font-display text-2xl font-bold tracking-tight text-texto sm:text-[26px]"
+        >
+          Publicar Carona
+        </h2>
+        <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
+          Carona solidária e gratuita para a comunidade acadêmica da UTFPR.
+        </p>
+      </div>
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="onSubmit()"
+        data-testid="ride-form"
+        class="space-y-4"
+        novalidate
+      >
+        <div>
+          <label
+            for="origin"
+            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+          >
+            Origem
+          </label>
+          <input
+            id="origin"
+            data-testid="origin"
+            type="text"
+            formControlName="origin"
+            placeholder="Ex.: UTFPR Campus"
+            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+          />
+        </div>
+
+        <div>
+          <label
+            for="destination"
+            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+          >
+            Destino
+          </label>
+          <input
+            id="destination"
+            data-testid="destination"
+            type="text"
+            formControlName="destination"
+            placeholder="Ex.: Terminal Central"
+            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+          />
+        </div>
+
+        <div>
+          <label
+            for="meeting_point"
+            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+          >
+            Ponto de encontro
+          </label>
+          <input
+            id="meeting_point"
+            data-testid="meeting-point"
+            type="text"
+            formControlName="meeting_point"
+            placeholder="Ex.: Portaria Principal"
+            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              for="departure_time"
+              class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+            >
+              Data e horário
+            </label>
+            <input
+              id="departure_time"
+              data-testid="departure-time"
+              type="datetime-local"
+              formControlName="departure_time"
+              class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
+            />
+          </div>
+
+          <div>
+            <label
+              for="total_seats"
+              class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+            >
+              Vagas disponíveis
+            </label>
+            <input
+              id="total_seats"
+              data-testid="total-seats"
+              type="number"
+              min="1"
+              max="6"
+              formControlName="total_seats"
+              placeholder="1 a 6"
+              class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            for="vehicle_id"
+            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+          >
+            Veículo
+          </label>
+          <select
+            id="vehicle_id"
+            data-testid="vehicle-id"
+            formControlName="vehicle_id"
+            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
+          >
+            <option value="">Selecione um veículo</option>
+            @for (vehicle of vehicles(); track vehicle.id) {
+              <option [value]="vehicle.id">
+                {{ vehicle.brand_model }} ({{ vehicle.color }}) - {{ vehicle.seats }} assentos
+              </option>
+            }
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          data-testid="submit-ride"
+          [disabled]="form.invalid || submitting()"
+          class="w-full rounded-xl bg-primaria px-5 py-3 font-body text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:cursor-not-allowed disabled:bg-desabilitado"
+        >
+          Publicar
+        </button>
+      </form>
+    </section>
+  </main>
+</div>

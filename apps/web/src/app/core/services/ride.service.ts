@@ -10,13 +10,52 @@ import {
   RideSearchCriteria,
   RideVehicle,
 } from '../models/ride.model';
+import { AuthService } from './auth.service';
 
+export interface CreateRideInput {
+  origin: string;
+  destination: string;
+  meeting_point: string;
+  departure_time: string;
+  total_seats: number;
+  vehicle_id: string;
+  women_only?: boolean;
+}
+
+const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
+
+// TODO: Migrar persistência de rides para o Supabase na Entrega 3.
 @Injectable({
   providedIn: 'root',
 })
 export class RideService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   private readonly apiUrl = environment.apiUrl;
+
+  async createRide(input: CreateRideInput): Promise<Ride> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    const totalSeats = Number(input.total_seats);
+    const payload: Omit<Ride, 'id'> = {
+      driver_id: user.id,
+      vehicle_id: input.vehicle_id,
+      origin: input.origin.trim(),
+      destination: input.destination.trim(),
+      meeting_point: input.meeting_point.trim(),
+      departure_time: new Date(input.departure_time).toISOString(),
+      total_seats: totalSeats,
+      available_seats: totalSeats,
+      women_only: Boolean(input.women_only),
+      status: 'open',
+      created_at: new Date().toISOString(),
+    };
+
+    return firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
+  }
 
   async getRides(): Promise<Ride[]> {
     const { rides, users, vehicles, reviews } = await firstValueFrom(

@@ -1,14 +1,17 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
-import { Gender } from '../models/user.model';
+import { Gender, User } from '../models/user.model';
 import { Ride, RideReview, RideSearchCriteria, RideVehicle } from '../models/ride.model';
+import { AuthService } from './auth.service';
 import { RideService } from './ride.service';
 
 describe('RideService', () => {
   let service: RideService;
   let httpTesting: HttpTestingController;
+  let currentUserSignal: ReturnType<typeof signal<User | null>>;
 
   const driver = (id: string, gender: Gender, name = `Driver ${id}`) => ({
     id,
@@ -35,8 +38,20 @@ describe('RideService', () => {
   });
 
   beforeEach(() => {
+    currentUserSignal = signal<User | null>(driver('driver-female', 'female'));
+
     TestBed.configureTestingModule({
-      providers: [RideService, provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        RideService,
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: () => currentUserSignal(),
+          },
+        },
+      ],
     });
 
     service = TestBed.inject(RideService);
@@ -239,5 +254,60 @@ describe('RideService', () => {
       vehicle: { id: 'vehicle-2', brand_model: 'Honda Civic', color: 'Preto' },
     });
     expect(results[1]?.driver?.average_rating).toBeUndefined();
+  });
+
+  describe('createRide', () => {
+    it('faz POST em /rides com status open, available_seats igual a total_seats, driver_id da sessão, textos com trim e sem campo de preço (CA1, CA2)', async () => {
+      const departureTime = localTimestamp('2099-05-10', '09:00');
+      const createPromise = service.createRide({
+        origin: '  UTFPR Campus  ',
+        destination: '  Terminal Central  ',
+        meeting_point: '  Portaria Principal  ',
+        departure_time: departureTime,
+        total_seats: 3,
+        vehicle_id: 'vehicle-1',
+      });
+
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      expect(req.request.method).toBe('POST');
+
+      const body = req.request.body as Record<string, unknown>;
+      expect(body).toMatchObject({
+        driver_id: 'driver-female',
+        vehicle_id: 'vehicle-1',
+        origin: 'UTFPR Campus',
+        destination: 'Terminal Central',
+        meeting_point: 'Portaria Principal',
+        departure_time: new Date(departureTime).toISOString(),
+        total_seats: 3,
+        available_seats: 3,
+        women_only: false,
+        status: 'open',
+      });
+      expect(typeof body['created_at']).toBe('string');
+
+      for (const forbiddenField of ['price', 'fare', 'amount', 'value', 'cost', 'payment_method']) {
+        expect(body).not.toHaveProperty(forbiddenField);
+      }
+
+      const createdRide: Ride = {
+        id: 'ride-new-1',
+        driver_id: 'driver-female',
+        vehicle_id: 'vehicle-1',
+        origin: 'UTFPR Campus',
+        destination: 'Terminal Central',
+        meeting_point: 'Portaria Principal',
+        departure_time: new Date(departureTime).toISOString(),
+        total_seats: 3,
+        available_seats: 3,
+        women_only: false,
+        status: 'open',
+        created_at: String(body['created_at']),
+      };
+      req.flush(createdRide);
+
+      const result = await createPromise;
+      expect(result).toEqual(createdRide);
+    });
   });
 });

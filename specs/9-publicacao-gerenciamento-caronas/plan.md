@@ -24,7 +24,7 @@
   - Teste primeiro: `ride.validators.spec.ts` prova data passada/igual → erro, 0 e 7 vagas → erro, vagas > `seats` → erro, texto com só espaços ou com mais de 120 caracteres → erro. Falha porque o arquivo não existe.
   - Arquivos previstos: `core/validators/ride.validators.ts` (+ spec)
 
-- [ ] **Tarefa 2 — Publicar carona válida ponta a ponta**
+- [x] **Tarefa 2 — Publicar carona válida ponta a ponta**
   - Cobre: CA1, CA2
   - Teste primeiro: `ride.service.spec.ts` prova que `createRide` faz POST com `status 'open'`, `available_seats = total_seats` e `driver_id` da sessão, sem campo de preço. `ride-form.component.spec.ts` prova que o formulário válido chama o service e navega para `/rides`, e que não existe input de valor/tarifa/pagamento.
   - Arquivos previstos: `ride.service.ts`, `features/rides/pages/ride-form/*`, `app.routes.ts`
