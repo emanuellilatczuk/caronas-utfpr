@@ -1,6 +1,6 @@
 ---
 issue: 9
-status: rascunho   # rascunho | aprovada
+status: aprovada   
 ---
 
 # US03 — Publicação e Gerenciamento de Ofertas de Carona
@@ -25,7 +25,7 @@ Hoje o Motorista autenticado, mesmo com veículo cadastrado, não consegue ofere
 - [ ] **CA6 — Dado** que tenho uma carona aberta sem reservas confirmadas, **quando** aciono "Cancelar Carona" e confirmo, **então** o status muda imediatamente para `cancelled`, a carona vai para Canceladas e deixa de aparecer na busca.
 - [ ] **CA7 — Dado** que tenho uma carona aberta com reservas `confirmed`, **quando** aciono "Cancelar Carona", **então** um aviso mostra quantos passageiros serão afetados. Ao confirmar, o status vira `cancelled` e é criada uma notificação in-app para cada passageiro afetado (RN09). Se eu desistir no aviso, nada muda.
 - [ ] **CA8 — Dado** que informo data e horário anteriores ou iguais ao momento atual, **quando** tento publicar, **então** o envio é bloqueado com "A data e o horário da carona devem ser futuros" (RN06). A verificação acontece no formulário e de novo no serviço, no instante do envio.
-- [ ] **CA9 — Dado** que informo 0 vagas ou mais de 6, **quando** tento publicar, **então** aparece "O número de vagas deve ser de no mínimo 1 e no máximo 6" e o envio é bloqueado (RN07).
+- [ ] **CA9 — Dado** que informo 0 vagas ou mais de 6, **quando** tento publicar, **então** aparece "O número de vagas deve ser de no mínimo 1 e no máximo 6" e o envio é bloqueado (RN07). **Dado** que informo mais vagas do que os assentos (`seats`) do veículo selecionado, **quando** tento publicar, **então** aparece "O número de vagas não pode exceder os assentos do veículo selecionado" e o envio é bloqueado (RN04). As duas verificações acontecem no formulário e de novo no serviço.
 - [ ] **CA10 — Dado** que não selecionei um veículo, **quando** tento publicar, **então** o envio é bloqueado com "Selecione um veículo cadastrado". **Dado** que o Motorista não tem nenhum veículo, **então** o formulário não é exibido: no lugar dele, aparece um aviso com atalho para cadastrar veículo (RN04).
 - [ ] **CA11 — Dado** que campos obrigatórios estão inválidos, **quando** os toco e perco o foco, **então** cada um mostra a sua mensagem em português, e o botão "Publicar" fica desabilitado enquanto o formulário for inválido.
 - [ ] **CA12 — Dado** uma falha de rede ou erro do servidor ao publicar ou cancelar, **quando** a requisição falha, **então** uma mensagem de erro é exibida, os dados do formulário continuam preenchidos, nada é dado como criado/cancelado e o botão volta a ficar habilitado (sem envio duplo enquanto a requisição está pendente).
@@ -64,4 +64,3 @@ Hoje o Motorista autenticado, mesmo com veículo cadastrado, não consegue ofere
 
 | # | Dúvida | Quem responde |
 | --- | --- | --- |
-| 1 | As vagas também devem ser limitadas pelo `seats` do veículo selecionado (além de 1 a 6)? O PRD só cita 1 a 6. | Usuário |
