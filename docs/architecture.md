@@ -317,7 +317,7 @@ erDiagram
 | `rides` | `/rides/:id/boarding` (embarque: passageiro vê o PIN; motorista digita o PIN) | `authGuard` | `RideRequestService` | US05 |
 | `reviews` | `/rides/:id/review` (avaliação pós-viagem) | `authGuard` | `ReviewService` | US07 |
 | `notifications` | `/notifications` (central de notificações) | `authGuard` | `NotificationService` | RN09, RN15, RN22 |
-| `vehicles` | `/vehicles` (gestão de veículos) | `authGuard` | `VehicleService` | US02 |
+| `vehicles` | `/profile/vehicles` (gestão de veículos) | `authGuard` | `VehicleService` | US02 |
 | `saved-routes` | `/saved-routes` (rotas salvas) | `authGuard` | `SavedRouteService` | US06 |
 | `profile` | `/profile` (dados do usuário, nota média e menu) | `authGuard` | `UserService`, `ReviewService` | US01, US07 |
 

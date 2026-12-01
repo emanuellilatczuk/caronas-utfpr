@@ -72,9 +72,10 @@
         </li>
 
         <li>
-          <button
-            type="button"
-            class="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-fundo/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaria sm:px-6"
+          <a
+            routerLink="/profile/vehicles"
+            data-testid="vehicles-link"
+            class="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-fundo/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primaria sm:px-6"
           >
             <span
               aria-hidden="true"
@@ -87,11 +88,11 @@
                 <circle cx="17" cy="17" r="2" />
               </svg>
             </span>
-            <span class="flex-1 font-body text-[13px] font-medium text-texto">Cadastrar Veículo</span>
+            <span class="flex-1 font-body text-[13px] font-semibold text-texto">Cadastrar Veículo</span>
             <svg aria-hidden="true" class="h-4 w-4 text-texto-suave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6" />
             </svg>
-          </button>
+          </a>
         </li>
 
         <li>
