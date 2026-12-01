@@ -22,7 +22,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Modelar veículo e normalização/validação de placa e vagas**
+- [x] **Tarefa 1 — Modelar veículo e normalização/validação de placa e vagas**
   - Cobre: CA5, CA7
   - Teste primeiro: `vehicle.validators.spec.ts` prova que `normalizePlate` remove espaços/hífens e converte para maiúsculas, aceita placa antiga (`AAA0000`/`AAA-0000`) e Mercosul (`AAA0A00`), rejeita formatos inválidos, e valida campos obrigatórios e faixa de vagas de 1 a 6 (falha antes da criação dos arquivos).
   - Arquivos previstos: `apps/web/src/app/core/models/vehicle.model.ts`, `apps/web/src/app/core/validators/vehicle.validators.ts`, `apps/web/src/app/core/validators/vehicle.validators.spec.ts`
