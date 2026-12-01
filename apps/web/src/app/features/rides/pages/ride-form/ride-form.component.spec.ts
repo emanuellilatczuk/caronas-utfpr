@@ -133,4 +133,119 @@ describe('RideFormComponent', () => {
     const text = (form.textContent ?? '').toLowerCase();
     expect(text).not.toMatch(/\b(valor|tarifa|preço|pagamento|pix)\b/);
   });
+
+  it('não exibe mensagens de erro antes da interação e mantém Publicar desabilitado (CA11)', () => {
+    const alerts = fixture.nativeElement.querySelectorAll('[role="alert"]');
+    expect(alerts.length).toBe(0);
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+  });
+
+  it('exibe mensagem em português após blur em campos obrigatórios inválidos e mantém Publicar desabilitado (CA10, CA11)', () => {
+    for (const testId of [
+      'origin',
+      'destination',
+      'meeting-point',
+      'departure-time',
+      'total-seats',
+      'vehicle-id',
+    ]) {
+      const el = fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+      el.dispatchEvent(new Event('blur'));
+    }
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent ?? '';
+    expect(text).toContain('Informe a origem');
+    expect(text).toContain('Informe o destino');
+    expect(text).toContain('Informe o ponto de encontro');
+    expect(text).toContain('Informe a data e o horário da carona');
+    expect(text).toContain('Informe o número de vagas');
+    expect(text).toContain('Selecione um veículo cadastrado');
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+  });
+
+  it('exibe mensagens de comprimento para origem, destino e ponto de encontro com menos de 3 caracteres após trim (CA11)', () => {
+    setInputValue('origin', '  ab  ');
+    setInputValue('destination', '  xy  ');
+    setInputValue('meeting-point', '   ');
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent ?? '';
+    expect(text).toContain('A origem deve ter entre 3 e 120 caracteres');
+    expect(text).toContain('O destino deve ter entre 3 e 120 caracteres');
+    expect(text).toContain('O ponto de encontro deve ter entre 3 e 120 caracteres');
+  });
+
+  it('exibe erro para data e horário no passado e mantém Publicar desabilitado (CA8)', () => {
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2020-05-10T09:00');
+    setInputValue('total-seats', '2');
+    setInputValue('vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent ?? '';
+    expect(text).toContain('A data e o horário da carona devem ser futuros');
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+  });
+
+  it('exibe erro para vagas fora de 1–6 e mantém Publicar desabilitado (CA9)', () => {
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('vehicle-id', 'veh-1');
+
+    setInputValue('total-seats', '0');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent ?? '').toContain(
+      'O número de vagas deve ser de no mínimo 1 e no máximo 6',
+    );
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+
+    setInputValue('total-seats', '7');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent ?? '').toContain(
+      'O número de vagas deve ser de no mínimo 1 e no máximo 6',
+    );
+    expect(submitButton.disabled).toBe(true);
+  });
+
+  it('exibe erro quando vagas excedem os assentos do veículo selecionado e mantém Publicar desabilitado (CA9)', () => {
+    vehiclesSignal.set([{ ...mockVehicle, seats: 2 }]);
+
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('vehicle-id', 'veh-1');
+    setInputValue('total-seats', '3');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent ?? '').toContain(
+      'O número de vagas não pode exceder os assentos do veículo selecionado',
+    );
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+  });
 });

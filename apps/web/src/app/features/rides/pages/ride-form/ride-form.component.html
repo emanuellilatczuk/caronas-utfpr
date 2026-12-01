@@ -60,8 +60,20 @@
             type="text"
             formControlName="origin"
             placeholder="Ex.: UTFPR Campus"
+            [attr.aria-invalid]="form.controls.origin.touched && form.controls.origin.invalid"
+            [class.ring-2]="form.controls.origin.touched && form.controls.origin.invalid"
+            [class.ring-perigo]="form.controls.origin.touched && form.controls.origin.invalid"
             class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
           />
+          @if (form.controls.origin.touched && form.controls.origin.hasError('required')) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">Informe a origem</p>
+          } @else if (
+            form.controls.origin.touched && form.controls.origin.hasError('trimmedLength')
+          ) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+              A origem deve ter entre 3 e 120 caracteres
+            </p>
+          }
         </div>
 
         <div>
@@ -77,8 +89,24 @@
             type="text"
             formControlName="destination"
             placeholder="Ex.: Terminal Central"
+            [attr.aria-invalid]="
+              form.controls.destination.touched && form.controls.destination.invalid
+            "
+            [class.ring-2]="form.controls.destination.touched && form.controls.destination.invalid"
+            [class.ring-perigo]="
+              form.controls.destination.touched && form.controls.destination.invalid
+            "
             class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
           />
+          @if (form.controls.destination.touched && form.controls.destination.hasError('required')) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">Informe o destino</p>
+          } @else if (
+            form.controls.destination.touched && form.controls.destination.hasError('trimmedLength')
+          ) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+              O destino deve ter entre 3 e 120 caracteres
+            </p>
+          }
         </div>
 
         <div>
@@ -94,8 +122,31 @@
             type="text"
             formControlName="meeting_point"
             placeholder="Ex.: Portaria Principal"
+            [attr.aria-invalid]="
+              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+            "
+            [class.ring-2]="
+              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+            "
+            [class.ring-perigo]="
+              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+            "
             class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
           />
+          @if (
+            form.controls.meeting_point.touched && form.controls.meeting_point.hasError('required')
+          ) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+              Informe o ponto de encontro
+            </p>
+          } @else if (
+            form.controls.meeting_point.touched &&
+            form.controls.meeting_point.hasError('trimmedLength')
+          ) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+              O ponto de encontro deve ter entre 3 e 120 caracteres
+            </p>
+          }
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -111,8 +162,32 @@
               data-testid="departure-time"
               type="datetime-local"
               formControlName="departure_time"
+              [attr.aria-invalid]="
+                form.controls.departure_time.touched && form.controls.departure_time.invalid
+              "
+              [class.ring-2]="
+                form.controls.departure_time.touched && form.controls.departure_time.invalid
+              "
+              [class.ring-perigo]="
+                form.controls.departure_time.touched && form.controls.departure_time.invalid
+              "
               class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
             />
+            @if (
+              form.controls.departure_time.touched &&
+              form.controls.departure_time.hasError('required')
+            ) {
+              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+                Informe a data e o horário da carona
+              </p>
+            } @else if (
+              form.controls.departure_time.touched &&
+              form.controls.departure_time.hasError('pastDateTime')
+            ) {
+              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+                A data e o horário da carona devem ser futuros
+              </p>
+            }
           </div>
 
           <div>
@@ -130,8 +205,41 @@
               max="6"
               formControlName="total_seats"
               placeholder="1 a 6"
+              [attr.aria-invalid]="
+                form.controls.total_seats.touched &&
+                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+              "
+              [class.ring-2]="
+                form.controls.total_seats.touched &&
+                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+              "
+              [class.ring-perigo]="
+                form.controls.total_seats.touched &&
+                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+              "
               class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
             />
+            @if (
+              form.controls.total_seats.touched && form.controls.total_seats.hasError('required')
+            ) {
+              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+                Informe o número de vagas
+              </p>
+            } @else if (
+              form.controls.total_seats.touched &&
+              form.controls.total_seats.hasError('seatsOutOfRange')
+            ) {
+              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+                O número de vagas deve ser de no mínimo 1 e no máximo 6
+              </p>
+            } @else if (
+              (form.controls.total_seats.touched || form.controls.vehicle_id.touched) &&
+              form.hasError('seatsExceedVehicle')
+            ) {
+              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+                O número de vagas não pode exceder os assentos do veículo selecionado
+              </p>
+            }
           </div>
         </div>
 
@@ -146,6 +254,13 @@
             id="vehicle_id"
             data-testid="vehicle-id"
             formControlName="vehicle_id"
+            [attr.aria-invalid]="
+              form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
+            "
+            [class.ring-2]="form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid"
+            [class.ring-perigo]="
+              form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
+            "
             class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
           >
             <option value="">Selecione um veículo</option>
@@ -155,6 +270,11 @@
               </option>
             }
           </select>
+          @if (form.controls.vehicle_id.touched && form.controls.vehicle_id.hasError('required')) {
+            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
+              Selecione um veículo cadastrado
+            </p>
+          }
         </div>
 
         <button

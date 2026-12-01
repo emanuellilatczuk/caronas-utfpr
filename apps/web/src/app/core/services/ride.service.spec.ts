@@ -5,13 +5,16 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
 import { Gender, User } from '../models/user.model';
 import { Ride, RideReview, RideSearchCriteria, RideVehicle } from '../models/ride.model';
+import { VehicleWithLock } from '../models/vehicle.model';
 import { AuthService } from './auth.service';
 import { RideService } from './ride.service';
+import { VehicleService } from './vehicle.service';
 
 describe('RideService', () => {
   let service: RideService;
   let httpTesting: HttpTestingController;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
+  let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
 
   const driver = (id: string, gender: Gender, name = `Driver ${id}`) => ({
     id,
@@ -39,6 +42,18 @@ describe('RideService', () => {
 
   beforeEach(() => {
     currentUserSignal = signal<User | null>(driver('driver-female', 'female'));
+    vehiclesSignal = signal<VehicleWithLock[]>([
+      {
+        id: 'vehicle-1',
+        user_id: 'driver-female',
+        brand_model: 'Toyota Corolla',
+        color: 'Prata',
+        plate: 'ABC1D23',
+        seats: 4,
+        created_at: '2026-01-01T00:00:00.000Z',
+        hasActiveRides: false,
+      },
+    ]);
 
     TestBed.configureTestingModule({
       providers: [
@@ -49,6 +64,13 @@ describe('RideService', () => {
           provide: AuthService,
           useValue: {
             currentUser: () => currentUserSignal(),
+          },
+        },
+        {
+          provide: VehicleService,
+          useValue: {
+            vehicles: vehiclesSignal.asReadonly(),
+            getVehicles: async () => vehiclesSignal(),
           },
         },
       ],
@@ -308,6 +330,87 @@ describe('RideService', () => {
 
       const result = await createPromise;
       expect(result).toEqual(createdRide);
+    });
+
+    it('rejeita data e horário passados ou iguais ao momento atual sem fazer POST (CA8)', async () => {
+      await expect(
+        service.createRide({
+          origin: 'UTFPR Campus',
+          destination: 'Terminal Central',
+          meeting_point: 'Portaria Principal',
+          departure_time: localTimestamp('2020-05-10', '09:00'),
+          total_seats: 2,
+          vehicle_id: 'vehicle-1',
+        }),
+      ).rejects.toThrow('A data e o horário da carona devem ser futuros');
+
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
+
+    it('rejeita vagas fora da faixa de 1 a 6 sem fazer POST (CA9)', async () => {
+      const futureTime = localTimestamp('2099-05-10', '09:00');
+
+      for (const invalidSeats of [0, 7, 1.5]) {
+        await expect(
+          service.createRide({
+            origin: 'UTFPR Campus',
+            destination: 'Terminal Central',
+            meeting_point: 'Portaria Principal',
+            departure_time: futureTime,
+            total_seats: invalidSeats,
+            vehicle_id: 'vehicle-1',
+          }),
+        ).rejects.toThrow('O número de vagas deve ser de no mínimo 1 e no máximo 6');
+      }
+
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
+
+    it('rejeita vagas maiores que os assentos do veículo selecionado sem fazer POST (CA9)', async () => {
+      vehiclesSignal.set([
+        {
+          id: 'vehicle-2-seats',
+          user_id: 'driver-female',
+          brand_model: 'Smart Fortwo',
+          color: 'Preto',
+          plate: 'XYZ1A23',
+          seats: 2,
+          created_at: '2026-01-01T00:00:00.000Z',
+          hasActiveRides: false,
+        },
+      ]);
+
+      await expect(
+        service.createRide({
+          origin: 'UTFPR Campus',
+          destination: 'Terminal Central',
+          meeting_point: 'Portaria Principal',
+          departure_time: localTimestamp('2099-05-10', '09:00'),
+          total_seats: 3,
+          vehicle_id: 'vehicle-2-seats',
+        }),
+      ).rejects.toThrow('O número de vagas não pode exceder os assentos do veículo selecionado');
+
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
+
+    it('rejeita ausência de veículo ou veículo inexistente sem fazer POST (CA10)', async () => {
+      const futureTime = localTimestamp('2099-05-10', '09:00');
+
+      for (const invalidVehicleId of ['', '   ', 'non-existent']) {
+        await expect(
+          service.createRide({
+            origin: 'UTFPR Campus',
+            destination: 'Terminal Central',
+            meeting_point: 'Portaria Principal',
+            departure_time: futureTime,
+            total_seats: 2,
+            vehicle_id: invalidVehicleId,
+          }),
+        ).rejects.toThrow('Selecione um veículo cadastrado');
+      }
+
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
     });
   });
 });

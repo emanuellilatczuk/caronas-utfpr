@@ -41,6 +41,7 @@ export class RideFormComponent implements OnInit {
   }
 
   async onSubmit(): Promise<void> {
+    this.form.updateValueAndValidity();
     if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
       return;

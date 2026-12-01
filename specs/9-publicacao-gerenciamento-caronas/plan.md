@@ -29,7 +29,7 @@
   - Teste primeiro: `ride.service.spec.ts` prova que `createRide` faz POST com `status 'open'`, `available_seats = total_seats` e `driver_id` da sessão, sem campo de preço. `ride-form.component.spec.ts` prova que o formulário válido chama o service e navega para `/rides`, e que não existe input de valor/tarifa/pagamento.
   - Arquivos previstos: `ride.service.ts`, `features/rides/pages/ride-form/*`, `app.routes.ts`
 
-- [ ] **Tarefa 3 — Bloquear dados inválidos no formulário e no serviço**
+- [x] **Tarefa 3 — Bloquear dados inválidos no formulário e no serviço**
   - Cobre: CA8, CA9, CA10 (veículo não selecionado), CA11
   - Teste primeiro: o componente mostra cada mensagem da spec após o blur e mantém "Publicar" desabilitado. O service rejeita data passada, vagas fora de 1–6, vagas > `seats` e ausência de veículo, mesmo chamado direto.
   - Arquivos previstos: `ride-form.component.*`, `ride.service.ts`

@@ -11,6 +11,7 @@ import {
   RideVehicle,
 } from '../models/ride.model';
 import { AuthService } from './auth.service';
+import { VehicleService } from './vehicle.service';
 
 export interface CreateRideInput {
   origin: string;
@@ -23,6 +24,11 @@ export interface CreateRideInput {
 }
 
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
+const FUTURE_DEPARTURE_MESSAGE = 'A data e o horário da carona devem ser futuros';
+const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no máximo 6';
+const SEATS_EXCEED_VEHICLE_MESSAGE =
+  'O número de vagas não pode exceder os assentos do veículo selecionado';
+const VEHICLE_REQUIRED_MESSAGE = 'Selecione um veículo cadastrado';
 
 // TODO: Migrar persistência de rides para o Supabase na Entrega 3.
 @Injectable({
@@ -31,6 +37,7 @@ const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
 export class RideService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly vehicleService = inject(VehicleService);
   private readonly apiUrl = environment.apiUrl;
 
   async createRide(input: CreateRideInput): Promise<Ride> {
@@ -39,7 +46,31 @@ export class RideService {
       throw new Error(UNAUTHENTICATED_MESSAGE);
     }
 
+    if (!input.vehicle_id || !input.vehicle_id.trim()) {
+      throw new Error(VEHICLE_REQUIRED_MESSAGE);
+    }
+
+    const departureTime = new Date(input.departure_time).getTime();
+    if (Number.isNaN(departureTime) || departureTime <= Date.now()) {
+      throw new Error(FUTURE_DEPARTURE_MESSAGE);
+    }
+
     const totalSeats = Number(input.total_seats);
+    if (!Number.isInteger(totalSeats) || totalSeats < 1 || totalSeats > 6) {
+      throw new Error(SEATS_RANGE_MESSAGE);
+    }
+
+    if (this.vehicleService.vehicles().length === 0) {
+      await this.vehicleService.getVehicles();
+    }
+    const vehicle = this.vehicleService.vehicles().find((v) => v.id === input.vehicle_id);
+    if (!vehicle) {
+      throw new Error(VEHICLE_REQUIRED_MESSAGE);
+    }
+    if (totalSeats > vehicle.seats) {
+      throw new Error(SEATS_EXCEED_VEHICLE_MESSAGE);
+    }
+
     const payload: Omit<Ride, 'id'> = {
       driver_id: user.id,
       vehicle_id: input.vehicle_id,
