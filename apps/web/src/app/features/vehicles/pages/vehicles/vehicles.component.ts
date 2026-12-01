@@ -1,8 +1,12 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { CreateVehicleDto } from '../../../../core/models/vehicle.model';
-import { DUPLICATE_PLATE_MESSAGE, VehicleService } from '../../../../core/services/vehicle.service';
+import { CreateVehicleDto, VehicleWithLock } from '../../../../core/models/vehicle.model';
+import {
+  ACTIVE_RIDES_LOCK_MESSAGE,
+  DUPLICATE_PLATE_MESSAGE,
+  VehicleService,
+} from '../../../../core/services/vehicle.service';
 import {
   normalizePlate,
   plateValidator,
@@ -23,6 +27,8 @@ export class VehiclesComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
+  readonly editingVehicleId = signal<string | null>(null);
+  readonly isEditing = computed(() => this.editingVehicleId() !== null);
 
   readonly form = this.fb.group({
     brand_model: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -62,18 +68,49 @@ export class VehiclesComponent implements OnInit {
       seats: Number(raw.seats),
     };
 
+    const editingId = this.editingVehicleId();
+
     try {
-      await this.vehicleService.createVehicle(dto);
+      if (editingId) {
+        await this.vehicleService.updateVehicle(editingId, dto);
+        this.editingVehicleId.set(null);
+      } else {
+        await this.vehicleService.createVehicle(dto);
+      }
       this.form.reset();
     } catch (error) {
       const message =
-        error instanceof Error && error.message === DUPLICATE_PLATE_MESSAGE
+        error instanceof Error &&
+        (error.message === DUPLICATE_PLATE_MESSAGE || error.message === ACTIVE_RIDES_LOCK_MESSAGE)
           ? error.message
           : 'Não foi possível salvar o veículo. Tente novamente.';
       this.formError.set(message);
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  startEdit(vehicle: VehicleWithLock): void {
+    if (vehicle.hasActiveRides) {
+      return;
+    }
+
+    this.formError.set(null);
+    this.editingVehicleId.set(vehicle.id);
+    this.form.setValue({
+      brand_model: vehicle.brand_model,
+      color: vehicle.color,
+      plate: vehicle.plate,
+      seats: vehicle.seats,
+    });
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
+  }
+
+  cancelEdit(): void {
+    this.editingVehicleId.set(null);
+    this.formError.set(null);
+    this.form.reset();
   }
 
   private async loadVehicles(): Promise<void> {

@@ -34,7 +34,11 @@
           id="vehicle-form-title"
           class="font-heading text-[16px] font-bold text-texto"
         >
-          Dados do Veículo
+          @if (isEditing()) {
+            Editar Veículo
+          } @else {
+            Dados do Veículo
+          }
         </h2>
         <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
           Informe os dados do automóvel que você utilizará nas caronas.
@@ -166,18 +170,34 @@
           </div>
         </div>
 
-        <button
-          type="submit"
-          data-testid="vehicle-submit"
-          [disabled]="form.invalid || submitting()"
-          class="w-full cursor-pointer rounded-xl bg-primaria px-5 py-3.5 font-heading text-sm font-bold text-texto-inverso shadow-md transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-desabilitado disabled:shadow-none"
-        >
-          @if (submitting()) {
-            Salvando...
-          } @else {
-            Cadastrar veículo
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="submit"
+            data-testid="vehicle-submit"
+            [disabled]="form.invalid || submitting()"
+            class="w-full cursor-pointer rounded-xl bg-primaria px-5 py-3.5 font-heading text-sm font-bold text-texto-inverso shadow-md transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-desabilitado disabled:shadow-none"
+          >
+            @if (submitting()) {
+              Salvando...
+            } @else if (isEditing()) {
+              Salvar alterações
+            } @else {
+              Cadastrar veículo
+            }
+          </button>
+
+          @if (isEditing()) {
+            <button
+              type="button"
+              data-testid="cancel-edit"
+              (click)="cancelEdit()"
+              [disabled]="submitting()"
+              class="w-full cursor-pointer rounded-xl border border-texto-suave/30 bg-fundo px-5 py-3.5 font-heading text-sm font-bold text-texto transition hover:bg-superficie disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:shrink-0"
+            >
+              Cancelar edição
+            </button>
           }
-        </button>
+        </div>
       </form>
     </section>
 
@@ -275,6 +295,36 @@
                   Vagas disponíveis:
                   <span class="font-semibold text-texto">{{ vehicle.seats }}</span>
                 </p>
+
+                @if (vehicle.hasActiveRides) {
+                  <p
+                    data-testid="vehicle-active-rides-warning"
+                    class="rounded-xl bg-aviso/15 px-3 py-2 font-body text-[11px] font-medium text-texto"
+                  >
+                    Este veículo possui caronas agendadas ou em andamento e não pode ser editado ou
+                    excluído.
+                  </p>
+                }
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="edit-vehicle-btn"
+                    [disabled]="vehicle.hasActiveRides"
+                    (click)="startEdit(vehicle)"
+                    class="cursor-pointer rounded-xl bg-fundo px-3.5 py-2 font-heading text-xs font-bold text-primaria transition hover:bg-primaria hover:text-texto-inverso disabled:cursor-not-allowed disabled:text-desabilitado disabled:hover:bg-fundo"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="delete-vehicle-btn"
+                    [disabled]="vehicle.hasActiveRides"
+                    class="cursor-pointer rounded-xl bg-perigo/10 px-3.5 py-2 font-heading text-xs font-bold text-perigo transition hover:bg-perigo hover:text-texto-inverso disabled:cursor-not-allowed disabled:bg-fundo disabled:text-desabilitado"
+                  >
+                    Excluir
+                  </button>
+                </div>
               </article>
             }
           </div>

@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { appConfig } from '../../../../app.config';
 import { VehicleWithLock } from '../../../../core/models/vehicle.model';
 import { AuthService } from '../../../../core/services/auth.service';
-import { VehicleService } from '../../../../core/services/vehicle.service';
+import { ACTIVE_RIDES_LOCK_MESSAGE, VehicleService } from '../../../../core/services/vehicle.service';
 import { normalizePlate } from '../../../../core/validators/vehicle.validators';
 import { VehiclesComponent } from './vehicles.component';
 
@@ -15,6 +15,7 @@ describe('VehiclesComponent', () => {
   let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
   let getVehiclesMock: ReturnType<typeof vi.fn>;
   let createVehicleMock: ReturnType<typeof vi.fn>;
+  let updateVehicleMock: ReturnType<typeof vi.fn>;
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
 
   const mockVehicles: VehicleWithLock[] = [
@@ -60,6 +61,24 @@ describe('VehiclesComponent', () => {
       vehiclesSignal.update((list) => [...list, created]);
       return created;
     });
+    updateVehicleMock = vi.fn().mockImplementation(async (id, changes) => {
+      let updatedVehicle: VehicleWithLock | undefined;
+      vehiclesSignal.update((list) =>
+        list.map((vehicle) => {
+          if (vehicle.id !== id) {
+            return vehicle;
+          }
+          const next: VehicleWithLock = {
+            ...vehicle,
+            ...changes,
+            plate: changes.plate ? normalizePlate(changes.plate) : vehicle.plate,
+          };
+          updatedVehicle = next;
+          return next;
+        }),
+      );
+      return updatedVehicle!;
+    });
 
     await TestBed.configureTestingModule({
       imports: [VehiclesComponent],
@@ -85,6 +104,7 @@ describe('VehiclesComponent', () => {
             vehicles: vehiclesSignal.asReadonly(),
             getVehicles: getVehiclesMock,
             createVehicle: createVehicleMock,
+            updateVehicle: updateVehicleMock,
           },
         },
       ],
@@ -414,5 +434,209 @@ describe('VehiclesComponent', () => {
     expect((newFixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('');
     expect((newFixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe('');
     expect((newFixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('');
+  });
+
+  it('preenche o formulário ao editar veículo livre e reflete a atualização na lista com placa normalizada (CA3)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    expect(editBtn).toBeTruthy();
+    expect(editBtn.disabled).toBe(false);
+
+    editBtn.click();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe(
+      'Fiat Uno',
+    );
+    expect((fixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('Branco');
+    expect((fixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe(
+      'ABC1D23',
+    );
+    expect((fixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('4');
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    expect(submitBtn.textContent).toContain('Salvar alterações');
+    expect(fixture.nativeElement.querySelector('[data-testid="cancel-edit"]')).toBeTruthy();
+
+    setInputValue('#brand_model', 'Fiat Palio');
+    setInputValue('#color', 'Azul');
+    setInputValue('#plate', 'def-4e56');
+    setInputValue('#seats', '5');
+    fixture.detectChanges();
+
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(updateVehicleMock).toHaveBeenCalledWith('veh-1', {
+      brand_model: 'Fiat Palio',
+      color: 'Azul',
+      plate: 'DEF4E56',
+      seats: 5,
+    });
+
+    const card = fixture.nativeElement.querySelector('[data-testid="vehicle-card"]') as HTMLElement;
+    expect(card.textContent).toContain('Fiat Palio');
+    expect(card.textContent).toContain('Azul');
+    expect(card.textContent).toContain('DEF4E56');
+    expect(card.textContent).toContain('5');
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe('');
+    expect(fixture.nativeElement.querySelector('[data-testid="cancel-edit"]')).toBeNull();
+  });
+
+  it('permite cancelar a edição restaurando o formulário para o modo de cadastro', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    editBtn.click();
+    fixture.detectChanges();
+
+    const cancelBtn = fixture.nativeElement.querySelector(
+      '[data-testid="cancel-edit"]',
+    ) as HTMLButtonElement;
+    cancelBtn.click();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe('');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="vehicle-submit"]') as HTMLButtonElement)
+        .textContent,
+    ).toContain('Cadastrar veículo');
+    expect(fixture.nativeElement.querySelector('[data-testid="cancel-edit"]')).toBeNull();
+  });
+
+  it('preserva os dados do formulário e exibe mensagem amigável em falha de API ao editar veículo (CA9)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+    updateVehicleMock.mockRejectedValueOnce(new Error('Network failure'));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    editBtn.click();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Fiat Cronos');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const formError = fixture.nativeElement.querySelector(
+      '[data-testid="form-error"]',
+    ) as HTMLElement;
+    expect(formError).toBeTruthy();
+    expect(formError.textContent?.trim().length).toBeGreaterThan(0);
+
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe(
+      'Fiat Cronos',
+    );
+    expect((fixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('Branco');
+    expect((fixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe(
+      'ABC1D23',
+    );
+    expect((fixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('4');
+    expect(fixture.nativeElement.querySelector('[data-testid="cancel-edit"]')).toBeTruthy();
+  });
+
+  it('desabilita os botões de editar e excluir e exibe aviso explicativo quando o veículo possui carona ativa (CA8)', async () => {
+    vehiclesSignal.set(mockVehicles);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="vehicle-card"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(cards.length).toBe(2);
+
+    const freeEditBtn = cards[0].querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    const freeDeleteBtn = cards[0].querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    const freeWarning = cards[0].querySelector('[data-testid="vehicle-active-rides-warning"]');
+
+    expect(freeEditBtn).toBeTruthy();
+    expect(freeEditBtn.disabled).toBe(false);
+    expect(freeDeleteBtn).toBeTruthy();
+    expect(freeDeleteBtn.disabled).toBe(false);
+    expect(freeWarning).toBeNull();
+
+    const lockedEditBtn = cards[1].querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    const lockedDeleteBtn = cards[1].querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    const lockedWarning = cards[1].querySelector(
+      '[data-testid="vehicle-active-rides-warning"]',
+    ) as HTMLElement;
+
+    expect(lockedEditBtn).toBeTruthy();
+    expect(lockedEditBtn.disabled).toBe(true);
+    expect(lockedDeleteBtn).toBeTruthy();
+    expect(lockedDeleteBtn.disabled).toBe(true);
+    expect(lockedWarning).toBeTruthy();
+    expect(lockedWarning.textContent?.toLowerCase()).toContain('carona');
+  });
+
+  it('exibe a mensagem de bloqueio por carona ativa ao tentar editar veículo com carona agendada (CA8)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+    updateVehicleMock.mockRejectedValueOnce(new Error(ACTIVE_RIDES_LOCK_MESSAGE));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    editBtn.click();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Fiat Cronos');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const formError = fixture.nativeElement.querySelector(
+      '[data-testid="form-error"]',
+    ) as HTMLElement;
+    expect(formError?.textContent).toContain(ACTIVE_RIDES_LOCK_MESSAGE);
   });
 });
