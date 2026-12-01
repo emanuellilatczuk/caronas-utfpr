@@ -1,6 +1,6 @@
 ---
 issue: 2
-status: rascunho   # rascunho | aprovada
+status: aprovada
 ---
 
 # US02 — Gerenciamento de Veículos do Motorista
