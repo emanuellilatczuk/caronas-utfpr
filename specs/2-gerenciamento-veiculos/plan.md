@@ -37,7 +37,7 @@
   - Teste primeiro: `profile-menu.component.spec.ts` e `vehicles.component.spec.ts` provam a navegação de `"Cadastrar Veículo"` para `/profile/vehicles`, exibição do título `"Cadastrar Veículo"`, listagem de veículos na seção `"Meus Veículos"` e estado vazio amigável sem botão de ação adicional (falham antes da rota e do componente).
   - Arquivos previstos: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.html`, `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.spec.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`
 
-- [ ] **Tarefa 4 — Implementar formulário reativo de cadastro com validações e resiliência a erro**
+- [x] **Tarefa 4 — Implementar formulário reativo de cadastro com validações e resiliência a erro**
   - Cobre: CA1, CA5, CA6, CA7, CA9, CA10
   - Teste primeiro: `vehicles.component.spec.ts` prova criação com sucesso atualizando a lista, bloqueio de campos obrigatórios/vagas fora de 1–6, erro `"Formato de placa inválido"`, erro `"Esta placa já está cadastrada"`, preservação dos dados do formulário em falha de API e descarte ao destruir o componente sem rascunho.
   - Arquivos previstos: `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`

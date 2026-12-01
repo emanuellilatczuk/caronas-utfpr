@@ -13,7 +13,7 @@ import {
 import { normalizePlate } from '../validators/vehicle.validators';
 import { AuthService } from './auth.service';
 
-const DUPLICATE_PLATE_MESSAGE = 'Esta placa já está cadastrada';
+export const DUPLICATE_PLATE_MESSAGE = 'Esta placa já está cadastrada';
 const ACTIVE_RIDES_LOCK_MESSAGE =
   'Não é possível alterar ou remover este veículo pois ele possui caronas agendadas. Cancele as caronas vinculadas antes de prosseguir';
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';

@@ -1,0 +1,19 @@
+<Parecer de Conformidade — Tarefa 4>
+**Veredito:** APONTAMENTOS
+
+## Critérios verificados
+| Critério (da spec) | Situação | Onde |
+| --- | --- | --- |
+| CA1 — Cadastro com normalização de placa, atualização da lista `"Meus Veículos"` e limpeza do formulário | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:50-79`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:234-273` |
+| CA5 — Bloqueio de envio e mensagem `"Formato de placa inválido"` | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:32`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html:117-119`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:312-334` |
+| CA6 — Bloqueio de salvamento e mensagem `"Esta placa já está cadastrada"` | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:12,70-76`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html:30-38`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:336-364` |
+| CA7 — Bloqueio e destaque visual de campos obrigatórios omitidos ou vagas fora de 1 a 6 | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:29-34,50-54`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html:56-151`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:275-310` |
+| CA9 — Preservação dos dados no formulário e mensagem amigável em falha de API/rede | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:67-78`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:366-401` |
+| CA10 — Descarte do preenchimento ao sair/destruir componente sem rascunho automático | não atendido (código e spec implementados; teste não executou por erro de worker do Vitest) | `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts:29-34`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts:403-431` |
+| CA2, CA3, CA4, CA8 — Listagem inicial, edição, exclusão e bloqueio por caronas ativas | fora desta tarefa | — |
+
+## Apontamentos
+1. **Execução da suíte de testes não concluída no ambiente de revisão** — `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`
+   Critério violado: Método de conformidade (critérios CA1, CA5, CA6, CA7, CA9, CA10 exigem comprovação por testes executados com sucesso; "Teste que não roda não conta como critério atendido").
+   Evidência: Na análise estática do diff (`git diff 5fd8ec77de7f58afcd23c007d54fa47ba6cfc5c7`), a implementação em `vehicles.component.ts`, `vehicles.component.html` e os cenários de teste em `vehicles.component.spec.ts` cobrem integralmente CA1, CA5, CA6, CA7, CA9 e CA10, sem inflar escopo e alinhados ao glossário de `docs/architecture.md` (`brand_model`, `color`, `plate`, `seats`). Contudo, ao executar `CI=true npm run test -w apps/web -- --watch=false --include="**/vehicles.component.spec.ts"`, o build concluiu, mas o Vitest falhou antes de rodar qualquer teste com `Error: [vitest-pool]: Failed to start forks worker for test files .../vehicles.component.spec.ts` (`Timeout waiting for worker to respond`, código de saída `1`). A tentativa de reexecução com `BypassSandbox: true` expirou após 60s aguardando aprovação do usuário. Sem a execução bem-sucedida dos testes, não é possível aprovar a conformidade.
+</Parecer de Conformidade — Tarefa 4>

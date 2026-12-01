@@ -7,12 +7,14 @@ import { appConfig } from '../../../../app.config';
 import { VehicleWithLock } from '../../../../core/models/vehicle.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
+import { normalizePlate } from '../../../../core/validators/vehicle.validators';
 import { VehiclesComponent } from './vehicles.component';
 
 describe('VehiclesComponent', () => {
   let fixture: ComponentFixture<VehiclesComponent>;
   let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
   let getVehiclesMock: ReturnType<typeof vi.fn>;
+  let createVehicleMock: ReturnType<typeof vi.fn>;
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
 
   const mockVehicles: VehicleWithLock[] = [
@@ -44,6 +46,20 @@ describe('VehiclesComponent', () => {
     getVehiclesMock = vi.fn().mockImplementation(async () => {
       return vehiclesSignal();
     });
+    createVehicleMock = vi.fn().mockImplementation(async (dto) => {
+      const created: VehicleWithLock = {
+        id: `veh-${vehiclesSignal().length + 1}`,
+        user_id: 'user-1',
+        brand_model: dto.brand_model,
+        color: dto.color,
+        plate: normalizePlate(dto.plate),
+        seats: dto.seats,
+        created_at: '2026-01-03T00:00:00.000Z',
+        hasActiveRides: false,
+      };
+      vehiclesSignal.update((list) => [...list, created]);
+      return created;
+    });
 
     await TestBed.configureTestingModule({
       imports: [VehiclesComponent],
@@ -68,6 +84,7 @@ describe('VehiclesComponent', () => {
           useValue: {
             vehicles: vehiclesSignal.asReadonly(),
             getVehicles: getVehiclesMock,
+            createVehicle: createVehicleMock,
           },
         },
       ],
@@ -164,5 +181,238 @@ describe('VehiclesComponent', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fprofile%2Fvehicles');
+  });
+
+  function setInputValue(selector: string, value: string): HTMLInputElement {
+    const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    return input;
+  }
+
+  it('cadastra um veículo válido normalizando a placa, atualiza "Meus Veículos" e limpa o formulário (CA1)', async () => {
+    vehiclesSignal.set([]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Volkswagen Gol');
+    setInputValue('#color', 'Preto');
+    setInputValue('#plate', 'abc-1d23');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(false);
+
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(createVehicleMock).toHaveBeenCalledWith({
+      brand_model: 'Volkswagen Gol',
+      color: 'Preto',
+      plate: 'ABC1D23',
+      seats: 4,
+    });
+
+    const cards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="vehicle-card"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Volkswagen Gol');
+    expect(cards[0].textContent).toContain('ABC1D23');
+
+    const brandInput = fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement;
+    expect(brandInput.value).toBe('');
+  });
+
+  it('bloqueia envio e destaca campos obrigatórios omitidos ou vagas fora de 1 a 6 (CA7)', async () => {
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+
+    const form = fixture.nativeElement.querySelector('[data-testid="vehicle-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(createVehicleMock).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-brand-model"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-color"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-plate"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-seats"]')).toBeTruthy();
+
+    setInputValue('#brand_model', 'Fiat Argo');
+    setInputValue('#color', 'Vermelho');
+    setInputValue('#plate', 'ABC1234');
+    setInputValue('#seats', '0');
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="error-seats"]')).toBeTruthy();
+
+    setInputValue('#seats', '7');
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="error-seats"]')).toBeTruthy();
+  });
+
+  it('bloqueia o envio quando marca/modelo ou cor contêm apenas espaços em branco (CA7)', async () => {
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', '   ');
+    setInputValue('#color', '   ');
+    setInputValue('#plate', 'ABC1D23');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+
+    const form = fixture.nativeElement.querySelector('[data-testid="vehicle-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(createVehicleMock).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-brand-model"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="error-color"]')).toBeTruthy();
+  });
+
+  it('bloqueia o envio e exibe "Formato de placa inválido" para placa fora dos padrões válidos (CA5)', async () => {
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Chevrolet Onix');
+    setInputValue('#color', 'Azul');
+    setInputValue('#plate', '12AB');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    const plateError = fixture.nativeElement.querySelector(
+      '[data-testid="error-plate"]',
+    ) as HTMLElement;
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(plateError?.textContent).toContain('Formato de placa inválido');
+    expect(createVehicleMock).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia o salvamento e exibe "Esta placa já está cadastrada" quando a placa já existe (CA6)', async () => {
+    createVehicleMock.mockRejectedValueOnce(new Error('Esta placa já está cadastrada'));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Fiat Mobi');
+    setInputValue('#color', 'Branco');
+    setInputValue('#plate', 'ABC1D23');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const formError = fixture.nativeElement.querySelector(
+      '[data-testid="form-error"]',
+    ) as HTMLElement;
+    expect(formError?.textContent).toContain('Esta placa já está cadastrada');
+
+    const plateInput = fixture.nativeElement.querySelector('#plate') as HTMLInputElement;
+    expect(plateInput.value).toBe('ABC1D23');
+  });
+
+  it('preserva os dados preenchidos no formulário e exibe mensagem amigável em falha de API (CA9)', async () => {
+    createVehicleMock.mockRejectedValueOnce(new Error('Network failure'));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Renault Sandero');
+    setInputValue('#color', 'Cinza');
+    setInputValue('#plate', 'DEF5678');
+    setInputValue('#seats', '5');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    submitBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const formError = fixture.nativeElement.querySelector(
+      '[data-testid="form-error"]',
+    ) as HTMLElement;
+    expect(formError).toBeTruthy();
+    expect(formError.textContent?.trim().length).toBeGreaterThan(0);
+
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe(
+      'Renault Sandero',
+    );
+    expect((fixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('Cinza');
+    expect((fixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe(
+      'DEF5678',
+    );
+    expect((fixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('5');
+  });
+
+  it('descarta o preenchimento ao destruir o componente sem salvar rascunho automático (CA10)', async () => {
+    localStorage.clear();
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Hyundai HB20');
+    setInputValue('#color', 'Prata');
+    setInputValue('#plate', 'GHI9012');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    fixture.destroy();
+    expect(localStorage.length).toBe(0);
+
+    const newFixture = TestBed.createComponent(VehiclesComponent);
+    newFixture.detectChanges();
+    await newFixture.whenStable();
+    newFixture.detectChanges();
+
+    expect((newFixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe(
+      '',
+    );
+    expect((newFixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('');
+    expect((newFixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe('');
+    expect((newFixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('');
   });
 });

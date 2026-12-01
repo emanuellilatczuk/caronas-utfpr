@@ -27,6 +27,162 @@
 
     <section
       class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
+      aria-labelledby="vehicle-form-title"
+    >
+      <div class="mb-5">
+        <h2
+          id="vehicle-form-title"
+          class="font-heading text-[16px] font-bold text-texto"
+        >
+          Dados do Veículo
+        </h2>
+        <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
+          Informe os dados do automóvel que você utilizará nas caronas.
+        </p>
+      </div>
+
+      @if (formError()) {
+        <div
+          data-testid="form-error"
+          role="alert"
+          class="mb-4 flex items-start gap-2 rounded-xl border border-perigo/20 bg-perigo/10 p-3 text-xs font-medium text-perigo"
+        >
+          <span>{{ formError() }}</span>
+        </div>
+      }
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="onSubmit()"
+        data-testid="vehicle-form"
+        class="space-y-4"
+        novalidate
+      >
+        <div>
+          <label for="brand_model" class="mb-1.5 block text-xs font-bold text-texto">
+            Marca e modelo
+          </label>
+          <input
+            id="brand_model"
+            type="text"
+            formControlName="brand_model"
+            placeholder="Ex.: Volkswagen Gol"
+            [class.ring-2]="form.controls.brand_model.touched && form.controls.brand_model.invalid"
+            [class.ring-perigo]="
+              form.controls.brand_model.touched && form.controls.brand_model.invalid
+            "
+            class="w-full rounded-xl border-0 bg-fundo px-3.5 py-3 text-sm text-texto placeholder:text-desabilitado transition focus:outline-none focus:ring-2 focus:ring-primaria"
+          />
+          @if (form.controls.brand_model.touched && form.controls.brand_model.errors) {
+            <p
+              data-testid="error-brand-model"
+              class="mt-1.5 text-xs font-medium text-perigo"
+            >
+              Marca e modelo são obrigatórios.
+            </p>
+          }
+        </div>
+
+        <div>
+          <label for="color" class="mb-1.5 block text-xs font-bold text-texto">
+            Cor
+          </label>
+          <input
+            id="color"
+            type="text"
+            formControlName="color"
+            placeholder="Ex.: Branco"
+            [class.ring-2]="form.controls.color.touched && form.controls.color.invalid"
+            [class.ring-perigo]="form.controls.color.touched && form.controls.color.invalid"
+            class="w-full rounded-xl border-0 bg-fundo px-3.5 py-3 text-sm text-texto placeholder:text-desabilitado transition focus:outline-none focus:ring-2 focus:ring-primaria"
+          />
+          @if (form.controls.color.touched && form.controls.color.errors) {
+            <p
+              data-testid="error-color"
+              class="mt-1.5 text-xs font-medium text-perigo"
+            >
+              Cor é obrigatória.
+            </p>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label for="plate" class="mb-1.5 block text-xs font-bold text-texto">
+              Placa
+            </label>
+            <input
+              id="plate"
+              type="text"
+              formControlName="plate"
+              placeholder="ABC1D23 ou ABC-1234"
+              [class.ring-2]="form.controls.plate.touched && form.controls.plate.invalid"
+              [class.ring-perigo]="form.controls.plate.touched && form.controls.plate.invalid"
+              class="w-full rounded-xl border-0 bg-fundo px-3.5 py-3 text-sm uppercase text-texto placeholder:normal-case placeholder:text-desabilitado transition focus:outline-none focus:ring-2 focus:ring-primaria"
+            />
+            @if (form.controls.plate.touched && form.controls.plate.errors) {
+              <div
+                data-testid="error-plate"
+                class="mt-1.5 space-y-0.5 text-xs font-medium text-perigo"
+              >
+                @if (form.controls.plate.hasError('required')) {
+                  <p>Placa é obrigatória.</p>
+                }
+                @if (form.controls.plate.hasError('invalidPlate')) {
+                  <p>Formato de placa inválido</p>
+                }
+              </div>
+            }
+          </div>
+
+          <div>
+            <label for="seats" class="mb-1.5 block text-xs font-bold text-texto">
+              Vagas disponíveis
+            </label>
+            <input
+              id="seats"
+              type="number"
+              min="1"
+              max="6"
+              formControlName="seats"
+              placeholder="1 a 6"
+              [class.ring-2]="form.controls.seats.touched && form.controls.seats.invalid"
+              [class.ring-perigo]="form.controls.seats.touched && form.controls.seats.invalid"
+              class="w-full rounded-xl border-0 bg-fundo px-3.5 py-3 text-sm text-texto placeholder:text-desabilitado transition focus:outline-none focus:ring-2 focus:ring-primaria"
+            />
+            @if (form.controls.seats.touched && form.controls.seats.errors) {
+              <div
+                data-testid="error-seats"
+                class="mt-1.5 space-y-0.5 text-xs font-medium text-perigo"
+              >
+                @if (form.controls.seats.hasError('required')) {
+                  <p>Vagas disponíveis são obrigatórias.</p>
+                }
+                @if (form.controls.seats.hasError('invalidSeats')) {
+                  <p>Informe entre 1 e 6 vagas.</p>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          data-testid="vehicle-submit"
+          [disabled]="form.invalid || submitting()"
+          class="w-full cursor-pointer rounded-xl bg-primaria px-5 py-3.5 font-heading text-sm font-bold text-texto-inverso shadow-md transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-desabilitado disabled:shadow-none"
+        >
+          @if (submitting()) {
+            Salvando...
+          } @else {
+            Cadastrar veículo
+          }
+        </button>
+      </form>
+    </section>
+
+    <section
+      class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
       aria-labelledby="vehicles-list-title"
     >
       <div class="mb-5">
