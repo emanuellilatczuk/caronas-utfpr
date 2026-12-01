@@ -32,7 +32,7 @@
   - Teste primeiro: `vehicle.service.spec.ts` prova listagem por `user_id`, criação com placa normalizada, bloqueio de placa duplicada (`"Esta placa já está cadastrada"`), bloqueio de edição/exclusão quando há carona `open` ou `in_progress` vinculada (`"Não é possível alterar ou remover este veículo pois ele possui caronas agendadas. Cancele as caronas vinculadas antes de prosseguir"`), liberação quando só há `completed`/`cancelled`, e propagação de erro HTTP (falha antes de `VehicleService`).
   - Arquivos previstos: `apps/web/src/app/core/services/vehicle.service.ts`, `apps/web/src/app/core/services/vehicle.service.spec.ts`
 
-- [ ] **Tarefa 3 — Configurar rota `/profile/vehicles`, link no menu do Perfil e listagem/estado vazio**
+- [x] **Tarefa 3 — Configurar rota `/profile/vehicles`, link no menu do Perfil e listagem/estado vazio**
   - Cobre: CA2, CA10
   - Teste primeiro: `profile-menu.component.spec.ts` e `vehicles.component.spec.ts` provam a navegação de `"Cadastrar Veículo"` para `/profile/vehicles`, exibição do título `"Cadastrar Veículo"`, listagem de veículos na seção `"Meus Veículos"` e estado vazio amigável sem botão de ação adicional (falham antes da rota e do componente).
   - Arquivos previstos: `apps/web/src/app/app.routes.ts`, `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.html`, `apps/web/src/app/features/profile/pages/profile-menu/profile-menu.component.spec.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`

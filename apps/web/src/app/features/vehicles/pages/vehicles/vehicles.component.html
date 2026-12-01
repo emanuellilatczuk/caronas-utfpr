@@ -1,0 +1,129 @@
+<div class="min-h-screen bg-fundo px-4 py-6 pb-24 sm:px-6">
+  <main class="mx-auto max-w-2xl space-y-6">
+    <div class="flex items-center gap-3.5">
+      <a
+        routerLink="/profile"
+        aria-label="Voltar para o perfil"
+        data-testid="back-to-profile"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-texto shadow-sm transition-colors hover:bg-primaria hover:text-texto-inverso focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+        >
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+      </a>
+
+      <h1 class="font-display text-2xl font-bold tracking-tight text-texto sm:text-[26px]">
+        Cadastrar Veículo
+      </h1>
+    </div>
+
+    <section
+      class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
+      aria-labelledby="vehicles-list-title"
+    >
+      <div class="mb-5">
+        <h2
+          id="vehicles-list-title"
+          data-testid="vehicles-list-title"
+          class="font-heading text-[16px] font-bold text-texto"
+        >
+          Meus Veículos
+        </h2>
+        <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
+          Gerencie os veículos vinculados às suas ofertas de carona.
+        </p>
+      </div>
+
+      @switch (vehiclesState()) {
+        @case ('loading') {
+          <p
+            role="status"
+            data-testid="vehicles-loading"
+            class="py-6 text-center font-body text-[13px] text-texto-suave"
+          >
+            Carregando seus veículos...
+          </p>
+        }
+        @case ('error') {
+          <p
+            role="alert"
+            data-testid="vehicles-error"
+            class="py-6 text-center font-body text-[13px] text-perigo"
+          >
+            {{ error() }}
+          </p>
+        }
+        @case ('empty') {
+          <div
+            data-testid="vehicles-empty"
+            class="rounded-2xl bg-fundo px-5 py-8 text-center"
+          >
+            <div
+              class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-superficie text-primaria shadow-sm"
+            >
+              <svg
+                aria-hidden="true"
+                class="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"
+                />
+                <circle cx="7" cy="17" r="2" />
+                <path d="M9 17h6" />
+                <circle cx="17" cy="17" r="2" />
+              </svg>
+            </div>
+            <h3 class="font-subhead text-[14px] font-bold text-texto">
+              Nenhum veículo cadastrado
+            </h3>
+            <p class="mt-1 font-body text-[12px] text-texto-suave">
+              Você ainda não possui veículos cadastrados.
+            </p>
+          </div>
+        }
+        @case ('loaded') {
+          <div class="space-y-3.5">
+            @for (vehicle of vehicles(); track vehicle.id) {
+              <article
+                data-testid="vehicle-card"
+                class="space-y-2 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm transition-shadow hover:shadow-md"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 class="font-subhead text-[15px] font-bold text-texto">
+                      {{ vehicle.brand_model }}
+                    </h3>
+                    <p class="mt-0.5 font-body text-[12px] text-texto-suave">
+                      Cor: {{ vehicle.color }}
+                    </p>
+                  </div>
+                  <span
+                    class="rounded-lg bg-fundo px-2.5 py-1 font-label text-[11px] font-bold uppercase tracking-wider text-primaria"
+                  >
+                    {{ vehicle.plate }}
+                  </span>
+                </div>
+                <p class="font-body text-[12px] text-texto-suave">
+                  Vagas disponíveis:
+                  <span class="font-semibold text-texto">{{ vehicle.seats }}</span>
+                </p>
+              </article>
+            }
+          </div>
+        }
+      }
+    </section>
+  </main>
+</div>

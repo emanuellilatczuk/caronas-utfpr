@@ -62,6 +62,14 @@ export const routes: Routes = [
               (m) => m.SavedRoutesComponent,
             ),
         },
+        {
+          path: 'vehicles',
+          pathMatch: 'full',
+          loadComponent: () =>
+            import('./features/vehicles/pages/vehicles/vehicles.component').then(
+              (m) => m.VehiclesComponent,
+            ),
+        },
       ],
   },
   {

@@ -9,6 +9,7 @@ import { User } from '../../../../core/models/user.model';
 import { SavedRoute } from '../../../../core/models/saved-route.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { SavedRouteService } from '../../../../core/services/saved-route.service';
+import { VehicleService } from '../../../../core/services/vehicle.service';
 import { ViaCepService } from '../../../../core/services/viacep.service';
 import { ProfileMenuComponent } from './profile-menu.component';
 import { ProfileLayoutComponent } from '../profile-layout/profile-layout.component';
@@ -65,6 +66,13 @@ describe('ProfileMenuComponent', () => {
         {
           provide: ViaCepService,
           useValue: { getAddressByCep: vi.fn() },
+        },
+        {
+          provide: VehicleService,
+          useValue: {
+            vehicles: signal([]),
+            getVehicles: vi.fn().mockResolvedValue([]),
+          },
         },
       ],
     }).compileComponents();
@@ -125,6 +133,29 @@ describe('ProfileMenuComponent', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/profile/saved-routes');
+  });
+
+  it('navega pelo item Cadastrar Veículo até /profile/vehicles', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/profile', ProfileLayoutComponent);
+    const vehiclesLink = harness.routeNativeElement?.querySelector(
+      '[data-testid="vehicles-link"]',
+    ) as HTMLAnchorElement;
+    expect(vehiclesLink).toBeTruthy();
+    expect(vehiclesLink.textContent).toContain('Cadastrar Veículo');
+
+    vehiclesLink.click();
+    await harness.fixture.whenStable();
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toBe('/profile/vehicles');
+    expect(
+      router.config.some(
+        (route) =>
+          route.path === 'profile' &&
+          route.children?.some((child) => child.path === 'vehicles'),
+      ),
+    ).toBe(true);
   });
 
   it('configura as páginas de perfil como rotas filhas e habilita binding de inputs do router', async () => {
