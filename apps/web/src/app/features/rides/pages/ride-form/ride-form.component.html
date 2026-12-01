@@ -319,6 +319,12 @@
           </div>
         }
 
+        @if (submitError(); as message) {
+          <p data-testid="submit-error" role="alert" class="font-caption text-[11px] text-perigo">
+            {{ message }}
+          </p>
+        }
+
         <button
           type="submit"
           data-testid="submit-ride"

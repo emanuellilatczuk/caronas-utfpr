@@ -44,7 +44,7 @@
   - Teste primeiro: com usuária `female`, o checkbox aparece e o POST sai com `women_only: true`. Com `male`/`other`, o checkbox não existe, e `createRide({women_only:true})` é rejeitado sem POST.
   - Arquivos previstos: `ride-form.component.*`, `ride.service.ts`
 
-- [ ] **Tarefa 6 — Tratar falha de rede e sessão expirada ao publicar**
+- [x] **Tarefa 6 — Tratar falha de rede e sessão expirada ao publicar**
   - Cobre: CA12 (publicar), CA13
   - Teste primeiro: com erro 500, o formulário mantém os valores, mostra a mensagem e reabilita o botão. Durante a requisição pendente, um segundo clique não gera um segundo POST. Com 401, nenhum sucesso é exibido e o interceptor é acionado.
   - Arquivos previstos: `ride-form.component.*`

@@ -7,7 +7,7 @@ import { Gender, User } from '../models/user.model';
 import { Ride, RideReview, RideSearchCriteria, RideVehicle } from '../models/ride.model';
 import { VehicleWithLock } from '../models/vehicle.model';
 import { AuthService } from './auth.service';
-import { RideService } from './ride.service';
+import { RideService, SessionExpiredError } from './ride.service';
 import { VehicleService } from './vehicle.service';
 
 describe('RideService', () => {
@@ -458,6 +458,40 @@ describe('RideService', () => {
       }
 
       httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
+
+    it('traduz erro HTTP 401 para SessionExpiredError (CA13)', async () => {
+      const createPromise = service.createRide({
+        origin: 'UTFPR Campus',
+        destination: 'Terminal Central',
+        meeting_point: 'Portaria Principal',
+        departure_time: localTimestamp('2099-05-10', '09:00'),
+        total_seats: 2,
+        vehicle_id: 'vehicle-1',
+      });
+
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(createPromise).rejects.toThrow(SessionExpiredError);
+    });
+
+    it('traduz erro HTTP 500 ou falha de rede para mensagem amigável de publicação (CA12)', async () => {
+      const createPromise = service.createRide({
+        origin: 'UTFPR Campus',
+        destination: 'Terminal Central',
+        meeting_point: 'Portaria Principal',
+        departure_time: localTimestamp('2099-05-10', '09:00'),
+        total_seats: 2,
+        vehicle_id: 'vehicle-1',
+      });
+
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
+
+      await expect(createPromise).rejects.toThrow(
+        'Não foi possível publicar a carona. Tente novamente.',
+      );
     });
   });
 });

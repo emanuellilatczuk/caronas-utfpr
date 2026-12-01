@@ -1,7 +1,11 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { environment } from '../../../../../environments/environment';
+import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { Ride } from '../../../../core/models/ride.model';
 import { Gender, User } from '../../../../core/models/user.model';
 import { VehicleWithLock } from '../../../../core/models/vehicle.model';
@@ -9,6 +13,19 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { RideService } from '../../../../core/services/ride.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
 import { RideFormComponent } from './ride-form.component';
+
+function setFieldValue(
+  fixture: ComponentFixture<RideFormComponent>,
+  testId: string,
+  value: string,
+): void {
+  const input = fixture.nativeElement.querySelector(
+    `[data-testid="${testId}"]`,
+  ) as HTMLInputElement | HTMLSelectElement;
+  input.value = value;
+  input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
+  input.dispatchEvent(new Event('blur'));
+}
 
 describe('RideFormComponent', () => {
   let fixture: ComponentFixture<RideFormComponent>;
@@ -94,12 +111,7 @@ describe('RideFormComponent', () => {
   });
 
   function setInputValue(testId: string, value: string): void {
-    const input = fixture.nativeElement.querySelector(
-      `[data-testid="${testId}"]`,
-    ) as HTMLInputElement | HTMLSelectElement;
-    input.value = value;
-    input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
-    input.dispatchEvent(new Event('blur'));
+    setFieldValue(fixture, testId, value);
   }
 
   it('envia o formulário válido para RideService.createRide e navega para /rides (CA1)', async () => {
@@ -330,5 +342,187 @@ describe('RideFormComponent', () => {
       const checkbox = fixture.nativeElement.querySelector('[data-testid="women-only"]');
       expect(checkbox).toBeNull();
     }
+  });
+
+  it('mantém os valores do formulário, exibe mensagem de erro e reabilita o botão quando ocorre erro ao publicar (CA12)', async () => {
+    createRideMock.mockRejectedValueOnce(
+      new Error('Não foi possível publicar a carona. Tente novamente.'),
+    );
+
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('total-seats', '3');
+    setInputValue('vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    const errorAlert = fixture.nativeElement.querySelector(
+      '[data-testid="submit-error"]',
+    ) as HTMLElement | null;
+    expect(errorAlert).not.toBeNull();
+    expect(errorAlert?.getAttribute('role')).toBe('alert');
+    expect(errorAlert?.textContent).toContain('Não foi possível publicar a carona');
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(false);
+
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="origin"]') as HTMLInputElement).value,
+    ).toBe('UTFPR Campus');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="destination"]') as HTMLInputElement)
+        .value,
+    ).toBe('Terminal Central');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="meeting-point"]') as HTMLInputElement)
+        .value,
+    ).toBe('Portaria Principal');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="departure-time"]') as HTMLInputElement)
+        .value,
+    ).toBe('2099-05-10T09:00');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="total-seats"]') as HTMLInputElement)
+        .value,
+    ).toBe('3');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="vehicle-id"]') as HTMLSelectElement)
+        .value,
+    ).toBe('veh-1');
+  });
+
+  it('evita envio duplo enquanto a requisição de publicação está pendente (CA12)', async () => {
+    let resolveCreate!: (value: Ride) => void;
+    createRideMock.mockImplementationOnce(
+      () =>
+        new Promise<Ride>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('total-seats', '3');
+    setInputValue('vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(submitButton.disabled).toBe(true);
+    expect(createRideMock).toHaveBeenCalledTimes(1);
+
+    submitButton.click();
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(createRideMock).toHaveBeenCalledTimes(1);
+
+    resolveCreate(createdRide);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/rides');
+  });
+});
+
+describe('RideFormComponent + errorInterceptor (CA13)', () => {
+  it('aciona o interceptor 401 e não exibe sucesso nem cria carona quando a sessão expirou', async () => {
+    const logoutMock = vi.fn().mockResolvedValue(undefined);
+    const vehiclesSignal = signal<VehicleWithLock[]>([
+      {
+        id: 'veh-1',
+        user_id: 'driver-1',
+        brand_model: 'Fiat Uno',
+        color: 'Branco',
+        plate: 'ABC1D23',
+        seats: 4,
+        created_at: '2026-01-01T00:00:00.000Z',
+        hasActiveRides: false,
+      },
+    ]);
+    const currentUserSignal = signal<User | null>({
+      id: 'driver-1',
+      name: 'Motorista Teste',
+      email: 'motorista@alunos.utfpr.edu.br',
+      gender: 'female',
+      created_at: '2026-01-01T00:00:00.000Z',
+    });
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RideFormComponent],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: currentUserSignal.asReadonly(),
+            logout: logoutMock,
+          },
+        },
+        {
+          provide: VehicleService,
+          useValue: {
+            vehicles: vehiclesSignal.asReadonly(),
+            getVehicles: vi.fn().mockResolvedValue(vehiclesSignal()),
+          },
+        },
+        RideService,
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const httpTesting = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(RideFormComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setFieldValue(fixture, 'origin', 'UTFPR Campus');
+    setFieldValue(fixture, 'destination', 'Terminal Central');
+    setFieldValue(fixture, 'meeting-point', 'Portaria Principal');
+    setFieldValue(fixture, 'departure-time', '2099-05-10T09:00');
+    setFieldValue(fixture, 'total-seats', '3');
+    setFieldValue(fixture, 'vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(logoutMock).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+    expect(navigateByUrlSpy).not.toHaveBeenCalledWith('/rides');
+    expect(fixture.nativeElement.querySelector('[data-testid="submit-error"]')).toBeNull();
+    httpTesting.verify();
   });
 });

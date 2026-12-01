@@ -2,7 +2,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
-import { RideService } from '../../../../core/services/ride.service';
+import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
 import {
   futureDateTime,
@@ -27,6 +27,7 @@ export class RideFormComponent implements OnInit {
   readonly canUseWomenOnly = computed(() => this.authService.currentUser()?.gender === 'female');
   readonly loadingVehicles = signal(true);
   readonly submitting = signal(false);
+  readonly submitError = signal<string | null>(null);
 
   readonly form = this.fb.group(
     {
@@ -56,6 +57,7 @@ export class RideFormComponent implements OnInit {
       return;
     }
 
+    this.submitError.set(null);
     this.submitting.set(true);
     const raw = this.form.getRawValue();
 
@@ -70,6 +72,16 @@ export class RideFormComponent implements OnInit {
         women_only: this.canUseWomenOnly() && raw.women_only,
       });
       await this.router.navigateByUrl('/rides');
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (error instanceof Error && error.message) {
+        this.submitError.set(error.message);
+      } else {
+        this.submitError.set('Não foi possível publicar a carona. Tente novamente.');
+      }
     } finally {
       this.submitting.set(false);
     }

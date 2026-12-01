@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -23,7 +23,15 @@ export interface CreateRideInput {
   women_only?: boolean;
 }
 
+export class SessionExpiredError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Sessão expirada', options);
+    this.name = 'SessionExpiredError';
+  }
+}
+
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
+const PUBLISH_ERROR_MESSAGE = 'Não foi possível publicar a carona. Tente novamente.';
 const FUTURE_DEPARTURE_MESSAGE = 'A data e o horário da carona devem ser futuros';
 const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no máximo 6';
 const SEATS_EXCEED_VEHICLE_MESSAGE =
@@ -91,7 +99,15 @@ export class RideService {
       created_at: new Date().toISOString(),
     };
 
-    return firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
+    try {
+      return await firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
+    } catch (error: unknown) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        throw new SessionExpiredError({ cause: error });
+      }
+
+      throw new Error(PUBLISH_ERROR_MESSAGE, { cause: error });
+    }
   }
 
   async getRides(): Promise<Ride[]> {
