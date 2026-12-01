@@ -16,6 +16,7 @@ describe('VehiclesComponent', () => {
   let getVehiclesMock: ReturnType<typeof vi.fn>;
   let createVehicleMock: ReturnType<typeof vi.fn>;
   let updateVehicleMock: ReturnType<typeof vi.fn>;
+  let deleteVehicleMock: ReturnType<typeof vi.fn>;
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
 
   const mockVehicles: VehicleWithLock[] = [
@@ -79,6 +80,9 @@ describe('VehiclesComponent', () => {
       );
       return updatedVehicle!;
     });
+    deleteVehicleMock = vi.fn().mockImplementation(async (id: string) => {
+      vehiclesSignal.update((list) => list.filter((vehicle) => vehicle.id !== id));
+    });
 
     await TestBed.configureTestingModule({
       imports: [VehiclesComponent],
@@ -105,6 +109,7 @@ describe('VehiclesComponent', () => {
             getVehicles: getVehiclesMock,
             createVehicle: createVehicleMock,
             updateVehicle: updateVehicleMock,
+            deleteVehicle: deleteVehicleMock,
           },
         },
       ],
@@ -638,5 +643,139 @@ describe('VehiclesComponent', () => {
       '[data-testid="form-error"]',
     ) as HTMLElement;
     expect(formError?.textContent).toContain(ACTIVE_RIDES_LOCK_MESSAGE);
+  });
+
+  it('abre modal de confirmação ao clicar em excluir e mantém o veículo na lista ao cancelar (CA4)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm-modal"]')).toBeNull();
+
+    const deleteBtn = fixture.nativeElement.querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    deleteBtn.click();
+    fixture.detectChanges();
+
+    const modal = fixture.nativeElement.querySelector(
+      '[data-testid="delete-confirm-modal"]',
+    ) as HTMLElement;
+    expect(modal).toBeTruthy();
+    expect(modal.textContent).toContain('Fiat Uno');
+    expect(modal.textContent).toContain('ABC1D23');
+
+    const cancelBtn = modal.querySelector(
+      '[data-testid="cancel-delete-btn"]',
+    ) as HTMLButtonElement;
+    cancelBtn.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm-modal"]')).toBeNull();
+    expect(deleteVehicleMock).not.toHaveBeenCalled();
+
+    const cards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="vehicle-card"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Fiat Uno');
+  });
+
+  it('remove o veículo permanentemente da lista ao confirmar a exclusão no modal (CA4)', async () => {
+    vehiclesSignal.set([...mockVehicles]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const deleteButtons = fixture.nativeElement.querySelectorAll(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    deleteButtons[0].click();
+    fixture.detectChanges();
+
+    const confirmBtn = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-delete-btn"]',
+    ) as HTMLButtonElement;
+    confirmBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(deleteVehicleMock).toHaveBeenCalledWith('veh-1');
+    expect(fixture.nativeElement.querySelector('[data-testid="delete-confirm-modal"]')).toBeNull();
+
+    const cards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="vehicle-card"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Honda Civic');
+  });
+
+  it('exibe mensagem amigável de erro em falha de API mantendo o veículo na lista e permitindo nova tentativa (CA9)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+    deleteVehicleMock.mockRejectedValueOnce(new Error('Network failure'));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const deleteBtn = fixture.nativeElement.querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    deleteBtn.click();
+    fixture.detectChanges();
+
+    const confirmBtn = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-delete-btn"]',
+    ) as HTMLButtonElement;
+    confirmBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const deleteError = fixture.nativeElement.querySelector(
+      '[data-testid="delete-error"]',
+    ) as HTMLElement;
+    expect(deleteError).toBeTruthy();
+    expect(deleteError.textContent?.trim().length).toBeGreaterThan(0);
+    expect(confirmBtn.disabled).toBe(false);
+
+    const cards = fixture.nativeElement.querySelectorAll(
+      '[data-testid="vehicle-card"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Fiat Uno');
+  });
+
+  it('exibe a mensagem de bloqueio por carona ativa ao tentar confirmar exclusão com carona agendada (CA8)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+    deleteVehicleMock.mockRejectedValueOnce(new Error(ACTIVE_RIDES_LOCK_MESSAGE));
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const deleteBtn = fixture.nativeElement.querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    deleteBtn.click();
+    fixture.detectChanges();
+
+    const confirmBtn = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-delete-btn"]',
+    ) as HTMLButtonElement;
+    confirmBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const deleteError = fixture.nativeElement.querySelector(
+      '[data-testid="delete-error"]',
+    ) as HTMLElement;
+    expect(deleteError?.textContent).toContain(ACTIVE_RIDES_LOCK_MESSAGE);
   });
 });

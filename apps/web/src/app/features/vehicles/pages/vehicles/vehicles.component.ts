@@ -29,6 +29,9 @@ export class VehiclesComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly editingVehicleId = signal<string | null>(null);
   readonly isEditing = computed(() => this.editingVehicleId() !== null);
+  readonly vehiclePendingDeletion = signal<VehicleWithLock | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
 
   readonly form = this.fb.group({
     brand_model: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -111,6 +114,50 @@ export class VehiclesComponent implements OnInit {
     this.editingVehicleId.set(null);
     this.formError.set(null);
     this.form.reset();
+  }
+
+  requestDelete(vehicle: VehicleWithLock): void {
+    if (vehicle.hasActiveRides) {
+      return;
+    }
+
+    this.deleteError.set(null);
+    this.vehiclePendingDeletion.set(vehicle);
+  }
+
+  cancelDelete(): void {
+    if (this.deleting()) {
+      return;
+    }
+
+    this.deleteError.set(null);
+    this.vehiclePendingDeletion.set(null);
+  }
+
+  async confirmDelete(): Promise<void> {
+    const vehicle = this.vehiclePendingDeletion();
+    if (!vehicle || this.deleting()) {
+      return;
+    }
+
+    this.deleting.set(true);
+    this.deleteError.set(null);
+
+    try {
+      await this.vehicleService.deleteVehicle(vehicle.id);
+      if (this.editingVehicleId() === vehicle.id) {
+        this.cancelEdit();
+      }
+      this.vehiclePendingDeletion.set(null);
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message === ACTIVE_RIDES_LOCK_MESSAGE
+          ? error.message
+          : 'Não foi possível excluir o veículo. Tente novamente.';
+      this.deleteError.set(message);
+    } finally {
+      this.deleting.set(false);
+    }
   }
 
   private async loadVehicles(): Promise<void> {

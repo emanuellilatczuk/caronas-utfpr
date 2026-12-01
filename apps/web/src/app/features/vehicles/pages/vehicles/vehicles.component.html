@@ -320,6 +320,7 @@
                     type="button"
                     data-testid="delete-vehicle-btn"
                     [disabled]="vehicle.hasActiveRides"
+                    (click)="requestDelete(vehicle)"
                     class="cursor-pointer rounded-xl bg-perigo/10 px-3.5 py-2 font-heading text-xs font-bold text-perigo transition hover:bg-perigo hover:text-texto-inverso disabled:cursor-not-allowed disabled:bg-fundo disabled:text-desabilitado"
                   >
                     Excluir
@@ -332,4 +333,64 @@
       }
     </section>
   </main>
+
+  @if (vehiclePendingDeletion(); as vehicle) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-texto/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-modal-title"
+      data-testid="delete-confirm-modal"
+    >
+      <div class="w-full max-w-md rounded-3xl bg-superficie p-6 shadow-xl">
+        <h2
+          id="delete-modal-title"
+          class="font-heading text-lg font-bold text-texto"
+        >
+          Excluir veículo
+        </h2>
+        <p class="mt-2 font-body text-sm text-texto-suave">
+          Tem certeza que deseja excluir permanentemente o veículo
+          <span class="font-semibold text-texto">{{ vehicle.brand_model }}</span>
+          (<span class="font-semibold uppercase text-texto">{{ vehicle.plate }}</span>)?
+          Esta ação não pode ser desfeita.
+        </p>
+
+        @if (deleteError()) {
+          <div
+            data-testid="delete-error"
+            role="alert"
+            class="mt-4 rounded-xl border border-perigo/20 bg-perigo/10 p-3 text-xs font-medium text-perigo"
+          >
+            {{ deleteError() }}
+          </div>
+        }
+
+        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            data-testid="cancel-delete-btn"
+            [disabled]="deleting()"
+            (click)="cancelDelete()"
+            class="cursor-pointer rounded-xl border border-texto-suave/30 bg-fundo px-4 py-2.5 font-heading text-xs font-bold text-texto transition hover:bg-superficie disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            data-testid="confirm-delete-btn"
+            [disabled]="deleting()"
+            (click)="confirmDelete()"
+            class="cursor-pointer rounded-xl bg-perigo px-4 py-2.5 font-heading text-xs font-bold text-texto-inverso shadow-sm transition hover:opacity-95 disabled:cursor-not-allowed disabled:bg-desabilitado disabled:shadow-none"
+          >
+            @if (deleting()) {
+              Excluindo...
+            } @else {
+              Confirmar exclusão
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </div>

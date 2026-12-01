@@ -47,7 +47,7 @@
   - Teste primeiro: `vehicles.component.spec.ts` prova preenchimento do formulário ao editar veículo livre, atualização refletida na lista (preservando dados em erro de API), e desabilitação dos botões de editar e excluir com aviso explicativo quando o veículo possui carona `open` ou `in_progress`.
   - Arquivos previstos: `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`
 
-- [ ] **Tarefa 6 — Implementar exclusão de veículo com modal de confirmação**
+- [x] **Tarefa 6 — Implementar exclusão de veículo com modal de confirmação**
   - Cobre: CA4, CA8, CA9
   - Teste primeiro: `vehicles.component.spec.ts` prova abertura do modal ao clicar em excluir, manutenção do veículo ao cancelar, remoção permanente ao confirmar e mensagem amigável de erro em falha de API mantendo o veículo na lista.
   - Arquivos previstos: `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.ts`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.html`, `apps/web/src/app/features/vehicles/pages/vehicles/vehicles.component.spec.ts`
