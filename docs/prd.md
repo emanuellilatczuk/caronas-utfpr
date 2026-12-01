@@ -89,13 +89,13 @@
 
 **Critérios de aceite:**
 
-- [ ] **Dado** que sou um Usuário autenticado na tela "Perfil", **quando** clico em "Cadastrar Veículo", preencho marca e modelo, cor, placa válida, vagas disponíveis e confirmo, **então** o veículo é salvo com sucesso, passa a ser exibido na lista e meu perfil fica apto a ofertar caronas.
-- [ ] **Dado** que possuo um ou mais veículos salvos, **quando** acesso a aba "Meus Veículos", **então** o sistema exibe a lista completa de veículos com marca e modelo, cor, placa e vagas disponíveis.
-- [ ] **Dado** que estou na lista de veículos cadastrados, **quando** altero os dados de um veículo e salvo, **então** os dados são atualizados no banco de dados e refletidos imediatamente na listagem.
-- [ ] **Dado** que seleciono remover um veículo que não possui caronas agendadas ou abertas, **quando** confirmo a exclusão, **então** o veículo é removido permanentemente da minha lista.
-- [ ] **Dado** que estou no cadastro de veículo, **quando** insiro uma placa fora dos padrões válidos (padrão antigo ou Mercosul), **então** o sistema bloqueia o envio e exibe a mensagem "Formato de placa inválido".
-- [ ] **Dado** que estou cadastrando ou editando um veículo, **quando** tento salvar omitindo campos obrigatórios, **então** o sistema impede o salvamento e destaca os campos não preenchidos.
-- [ ] **Dado** que o veículo está vinculado a carona agendada ou aberta, **quando** tento excluí-lo ou alterar sua placa, **então** o sistema bloqueia a ação com a mensagem "Não é possível alterar ou remover este veículo pois ele possui caronas agendadas. Cancele as caronas vinculadas antes de prosseguir".
+- [x] **Dado** que sou um Usuário autenticado na tela "Perfil", **quando** clico em "Cadastrar Veículo", preencho marca e modelo, cor, placa válida, vagas disponíveis e confirmo, **então** o veículo é salvo com sucesso, passa a ser exibido na lista e meu perfil fica apto a ofertar caronas.
+- [x] **Dado** que possuo um ou mais veículos salvos, **quando** acesso a aba "Meus Veículos", **então** o sistema exibe a lista completa de veículos com marca e modelo, cor, placa e vagas disponíveis.
+- [x] **Dado** que estou na lista de veículos cadastrados, **quando** altero os dados de um veículo e salvo, **então** os dados são atualizados no banco de dados e refletidos imediatamente na listagem.
+- [x] **Dado** que seleciono remover um veículo que não possui caronas agendadas ou abertas, **quando** confirmo a exclusão, **então** o veículo é removido permanentemente da minha lista.
+- [x] **Dado** que estou no cadastro de veículo, **quando** insiro uma placa fora dos padrões válidos (padrão antigo ou Mercosul), **então** o sistema bloqueia o envio e exibe a mensagem "Formato de placa inválido".
+- [x] **Dado** que estou cadastrando ou editando um veículo, **quando** tento salvar omitindo campos obrigatórios, **então** o sistema impede o salvamento e destaca os campos não preenchidos.
+- [x] **Dado** que o veículo está vinculado a carona agendada ou aberta, **quando** tento excluí-lo ou alterar sua placa, **então** o sistema bloqueia a ação com a mensagem "Não é possível alterar ou remover este veículo pois ele possui caronas agendadas. Cancele as caronas vinculadas antes de prosseguir".
 
 **Regras relacionadas:** RN04, RN05
 
