@@ -34,7 +34,7 @@
   - Teste primeiro: o componente mostra cada mensagem da spec após o blur e mantém "Publicar" desabilitado. O service rejeita data passada, vagas fora de 1–6, vagas > `seats` e ausência de veículo, mesmo chamado direto.
   - Arquivos previstos: `ride-form.component.*`, `ride.service.ts`
 
-- [ ] **Tarefa 4 — Tratar Motorista sem veículo**
+- [x] **Tarefa 4 — Tratar Motorista sem veículo**
   - Cobre: CA10 (sem veículo cadastrado)
   - Teste primeiro: com `VehicleService` retornando lista vazia, o formulário não é renderizado e aparece o aviso com link para `/profile/vehicles`.
   - Arquivos previstos: `ride-form.component.*`

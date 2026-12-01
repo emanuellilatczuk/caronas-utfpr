@@ -22,6 +22,7 @@ export class RideFormComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly vehicles = this.vehicleService.vehicles;
+  readonly loadingVehicles = signal(true);
   readonly submitting = signal(false);
 
   readonly form = this.fb.group(
@@ -37,7 +38,11 @@ export class RideFormComponent implements OnInit {
   );
 
   async ngOnInit(): Promise<void> {
-    await this.vehicleService.getVehicles();
+    try {
+      await this.vehicleService.getVehicles();
+    } finally {
+      this.loadingVehicles.set(false);
+    }
   }
 
   async onSubmit(): Promise<void> {

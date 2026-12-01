@@ -40,13 +40,33 @@
         </p>
       </div>
 
-      <form
-        [formGroup]="form"
-        (ngSubmit)="onSubmit()"
-        data-testid="ride-form"
-        class="space-y-4"
-        novalidate
-      >
+      @if (loadingVehicles()) {
+        <p class="py-6 text-center font-body text-sm text-texto-suave">Carregando veículos...</p>
+      } @else if (vehicles().length === 0) {
+        <div
+          data-testid="no-vehicles-notice"
+          role="status"
+          class="space-y-4 rounded-2xl bg-fundo p-5 text-center"
+        >
+          <p class="font-body text-sm font-medium text-texto">
+            Você ainda não possui nenhum veículo cadastrado. Para publicar uma carona, cadastre um
+            veículo primeiro.
+          </p>
+          <a
+            routerLink="/profile/vehicles"
+            class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-body text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover"
+          >
+            Cadastrar veículo
+          </a>
+        </div>
+      } @else {
+        <form
+          [formGroup]="form"
+          (ngSubmit)="onSubmit()"
+          data-testid="ride-form"
+          class="space-y-4"
+          novalidate
+        >
         <div>
           <label
             for="origin"
@@ -286,6 +306,7 @@
           Publicar
         </button>
       </form>
+      }
     </section>
   </main>
 </div>

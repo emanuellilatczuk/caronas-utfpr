@@ -248,4 +248,26 @@ describe('RideFormComponent', () => {
     ) as HTMLButtonElement;
     expect(submitButton.disabled).toBe(true);
   });
+
+  it('não exibe o formulário e mostra aviso com link para /profile/vehicles quando não há veículos cadastrados (CA10)', async () => {
+    vehiclesSignal.set([]);
+    getVehiclesMock.mockResolvedValue([]);
+
+    const emptyFixture = TestBed.createComponent(RideFormComponent);
+    emptyFixture.detectChanges();
+    await emptyFixture.whenStable();
+    emptyFixture.detectChanges();
+
+    const form = emptyFixture.nativeElement.querySelector('[data-testid="ride-form"]');
+    expect(form).toBeNull();
+
+    const notice = emptyFixture.nativeElement.querySelector('[data-testid="no-vehicles-notice"]');
+    expect(notice).not.toBeNull();
+    expect(notice.textContent ?? '').toContain('veículo');
+
+    const link = emptyFixture.nativeElement.querySelector(
+      'a[href="/profile/vehicles"]',
+    ) as HTMLAnchorElement | null;
+    expect(link).not.toBeNull();
+  });
 });
