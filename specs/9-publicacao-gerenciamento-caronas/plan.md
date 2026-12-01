@@ -39,7 +39,7 @@
   - Teste primeiro: com `VehicleService` retornando lista vazia, o formulário não é renderizado e aparece o aviso com link para `/profile/vehicles`.
   - Arquivos previstos: `ride-form.component.*`
 
-- [ ] **Tarefa 5 — Restringir Modo Elas por Elas**
+- [x] **Tarefa 5 — Restringir Modo Elas por Elas**
   - Cobre: CA3
   - Teste primeiro: com usuária `female`, o checkbox aparece e o POST sai com `women_only: true`. Com `male`/`other`, o checkbox não existe, e `createRide({women_only:true})` é rejeitado sem POST.
   - Arquivos previstos: `ride-form.component.*`, `ride.service.ts`

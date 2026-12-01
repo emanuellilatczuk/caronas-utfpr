@@ -297,6 +297,28 @@
           }
         </div>
 
+        @if (canUseWomenOnly()) {
+          <div class="rounded-xl bg-fundo p-3.5">
+            <label class="flex cursor-pointer items-start gap-3">
+              <input
+                id="women_only"
+                data-testid="women-only"
+                type="checkbox"
+                formControlName="women_only"
+                class="mt-0.5 h-4 w-4 rounded border-desabilitado text-primaria focus:ring-2 focus:ring-primaria"
+              />
+              <span class="space-y-0.5">
+                <span class="block font-body text-[13px] font-semibold text-texto">
+                  Modo Elas por Elas
+                </span>
+                <span class="block font-caption text-[11px] text-texto-suave">
+                  Carona visível e disponível apenas para passageiras.
+                </span>
+              </span>
+            </label>
+          </div>
+        }
+
         <button
           type="submit"
           data-testid="submit-ride"

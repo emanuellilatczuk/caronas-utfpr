@@ -412,5 +412,52 @@ describe('RideService', () => {
 
       httpTesting.expectNone(`${environment.apiUrl}/rides`);
     });
+
+    it('permite criar carona com women_only true quando a motorista tem gênero female (CA3)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const departureTime = localTimestamp('2099-05-10', '09:00');
+
+      const createPromise = service.createRide({
+        origin: 'UTFPR Campus',
+        destination: 'Terminal Central',
+        meeting_point: 'Portaria Principal',
+        departure_time: departureTime,
+        total_seats: 3,
+        vehicle_id: 'vehicle-1',
+        women_only: true,
+      });
+
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      expect(req.request.method).toBe('POST');
+      expect((req.request.body as Record<string, unknown>)['women_only']).toBe(true);
+
+      const createdRide = ride('ride-women-only', { women_only: true });
+      req.flush(createdRide);
+
+      const result = await createPromise;
+      expect(result.women_only).toBe(true);
+    });
+
+    it('rejeita criação com women_only true sem fazer POST quando gênero é male ou other (CA3)', async () => {
+      const futureTime = localTimestamp('2099-05-10', '09:00');
+
+      for (const nonFemaleGender of ['male', 'other'] as const) {
+        currentUserSignal.set(driver(`driver-${nonFemaleGender}`, nonFemaleGender));
+
+        await expect(
+          service.createRide({
+            origin: 'UTFPR Campus',
+            destination: 'Terminal Central',
+            meeting_point: 'Portaria Principal',
+            departure_time: futureTime,
+            total_seats: 2,
+            vehicle_id: 'vehicle-1',
+            women_only: true,
+          }),
+        ).rejects.toThrow();
+      }
+
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
   });
 });

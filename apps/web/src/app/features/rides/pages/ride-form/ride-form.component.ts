@@ -1,6 +1,7 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/services/auth.service';
 import { RideService } from '../../../../core/services/ride.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
 import {
@@ -17,11 +18,13 @@ import {
 })
 export class RideFormComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly authService = inject(AuthService);
   private readonly rideService = inject(RideService);
   private readonly vehicleService = inject(VehicleService);
   private readonly router = inject(Router);
 
   readonly vehicles = this.vehicleService.vehicles;
+  readonly canUseWomenOnly = computed(() => this.authService.currentUser()?.gender === 'female');
   readonly loadingVehicles = signal(true);
   readonly submitting = signal(false);
 
@@ -33,6 +36,7 @@ export class RideFormComponent implements OnInit {
       departure_time: ['', [Validators.required, futureDateTime()]],
       total_seats: this.fb.control<number | null>(null, [Validators.required, seatsRange(1, 6)]),
       vehicle_id: ['', [Validators.required]],
+      women_only: [false],
     },
     { validators: seatsWithinVehicle(() => this.vehicles()) },
   );
@@ -63,6 +67,7 @@ export class RideFormComponent implements OnInit {
         departure_time: raw.departure_time,
         total_seats: Number(raw.total_seats),
         vehicle_id: raw.vehicle_id,
+        women_only: this.canUseWomenOnly() && raw.women_only,
       });
       await this.router.navigateByUrl('/rides');
     } finally {

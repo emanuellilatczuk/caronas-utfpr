@@ -29,6 +29,8 @@ const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no m�
 const SEATS_EXCEED_VEHICLE_MESSAGE =
   'O número de vagas não pode exceder os assentos do veículo selecionado';
 const VEHICLE_REQUIRED_MESSAGE = 'Selecione um veículo cadastrado';
+const WOMEN_ONLY_RESTRICTED_MESSAGE =
+  'O Modo Elas por Elas é exclusivo para motoristas do gênero feminino';
 
 // TODO: Migrar persistência de rides para o Supabase na Entrega 3.
 @Injectable({
@@ -44,6 +46,10 @@ export class RideService {
     const user = this.authService.currentUser();
     if (!user) {
       throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    if (input.women_only && user.gender !== 'female') {
+      throw new Error(WOMEN_ONLY_RESTRICTED_MESSAGE);
     }
 
     if (!input.vehicle_id || !input.vehicle_id.trim()) {

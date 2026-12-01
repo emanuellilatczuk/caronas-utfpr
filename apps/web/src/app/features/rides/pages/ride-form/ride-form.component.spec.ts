@@ -3,7 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { Ride } from '../../../../core/models/ride.model';
+import { Gender, User } from '../../../../core/models/user.model';
 import { VehicleWithLock } from '../../../../core/models/vehicle.model';
+import { AuthService } from '../../../../core/services/auth.service';
 import { RideService } from '../../../../core/services/ride.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
 import { RideFormComponent } from './ride-form.component';
@@ -14,6 +16,15 @@ describe('RideFormComponent', () => {
   let createRideMock: ReturnType<typeof vi.fn>;
   let getVehiclesMock: ReturnType<typeof vi.fn>;
   let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
+  let currentUserSignal: ReturnType<typeof signal<User | null>>;
+
+  const makeUser = (gender: Gender): User => ({
+    id: 'driver-1',
+    name: 'Motorista Teste',
+    email: 'motorista@alunos.utfpr.edu.br',
+    gender,
+    created_at: '2026-01-01T00:00:00.000Z',
+  });
 
   const mockVehicle: VehicleWithLock = {
     id: 'veh-1',
@@ -43,6 +54,7 @@ describe('RideFormComponent', () => {
 
   beforeEach(async () => {
     vehiclesSignal = signal<VehicleWithLock[]>([mockVehicle]);
+    currentUserSignal = signal<User | null>(makeUser('female'));
     getVehiclesMock = vi.fn().mockResolvedValue([mockVehicle]);
     createRideMock = vi.fn().mockResolvedValue(createdRide);
 
@@ -50,6 +62,12 @@ describe('RideFormComponent', () => {
       imports: [RideFormComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: currentUserSignal.asReadonly(),
+          },
+        },
         {
           provide: VehicleService,
           useValue: {
@@ -105,6 +123,7 @@ describe('RideFormComponent', () => {
       departure_time: '2099-05-10T09:00',
       total_seats: 3,
       vehicle_id: 'veh-1',
+      women_only: false,
     });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/rides');
   });
@@ -269,5 +288,47 @@ describe('RideFormComponent', () => {
       'a[href="/profile/vehicles"]',
     ) as HTMLAnchorElement | null;
     expect(link).not.toBeNull();
+  });
+
+  it('exibe o checkbox Modo Elas por Elas para usuária female e envia women_only true quando marcado (CA3)', async () => {
+    currentUserSignal.set(makeUser('female'));
+    fixture.detectChanges();
+
+    const checkbox = fixture.nativeElement.querySelector(
+      '[data-testid="women-only"]',
+    ) as HTMLInputElement | null;
+    expect(checkbox).not.toBeNull();
+
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('meeting-point', 'Portaria Principal');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('total-seats', '3');
+    setInputValue('vehicle-id', 'veh-1');
+
+    checkbox!.checked = true;
+    checkbox!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(createRideMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        women_only: true,
+      }),
+    );
+  });
+
+  it('não exibe o checkbox Modo Elas por Elas quando gênero é male ou other (CA3)', () => {
+    for (const gender of ['male', 'other'] as const) {
+      currentUserSignal.set(makeUser(gender));
+      fixture.detectChanges();
+
+      const checkbox = fixture.nativeElement.querySelector('[data-testid="women-only"]');
+      expect(checkbox).toBeNull();
+    }
   });
 });
