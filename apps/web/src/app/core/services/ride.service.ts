@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { User } from '../models/user.model';
+import { RideRequest } from '../models/ride-request.model';
 import {
   Ride,
   RideDriver,
@@ -10,13 +11,182 @@ import {
   RideSearchCriteria,
   RideVehicle,
 } from '../models/ride.model';
+import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
+import { VehicleService } from './vehicle.service';
 
+export interface CreateRideInput {
+  origin: string;
+  destination: string;
+  meeting_point: string;
+  departure_time: string;
+  total_seats: number;
+  vehicle_id: string;
+  women_only?: boolean;
+}
+
+export class SessionExpiredError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Sessão expirada', options);
+    this.name = 'SessionExpiredError';
+  }
+}
+
+const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
+const PUBLISH_ERROR_MESSAGE = 'Não foi possível publicar a carona. Tente novamente.';
+const CANCEL_ERROR_MESSAGE = 'Não foi possível cancelar a carona. Tente novamente.';
+const COUNT_AFFECTED_PASSENGERS_ERROR_MESSAGE =
+  'Não foi possível verificar os passageiros afetados. Tente novamente.';
+const FUTURE_DEPARTURE_MESSAGE = 'A data e o horário da carona devem ser futuros';
+const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no máximo 6';
+const SEATS_EXCEED_VEHICLE_MESSAGE =
+  'O número de vagas não pode exceder os assentos do veículo selecionado';
+const VEHICLE_REQUIRED_MESSAGE = 'Selecione um veículo cadastrado';
+const WOMEN_ONLY_RESTRICTED_MESSAGE =
+  'O Modo Elas por Elas é exclusivo para motoristas do gênero feminino';
+
+// TODO: Migrar persistência de rides para o Supabase na Entrega 3.
 @Injectable({
   providedIn: 'root',
 })
 export class RideService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly vehicleService = inject(VehicleService);
   private readonly apiUrl = environment.apiUrl;
+
+  private readonly myRidesSignal = signal<Ride[]>([]);
+  readonly myRides = this.myRidesSignal.asReadonly();
+  readonly openRides = computed(() => this.myRides().filter((ride) => ride.status === 'open'));
+  // TODO #4: transição para completed será implementada na US05 (#4); hoje existe apenas em dados de seed.
+  readonly completedRides = computed(() =>
+    this.myRides().filter((ride) => ride.status === 'completed'),
+  );
+  readonly cancelledRides = computed(() =>
+    this.myRides().filter((ride) => ride.status === 'cancelled'),
+  );
+  readonly history = computed(() =>
+    this.myRides()
+      .filter((ride) => ride.status === 'completed' || ride.status === 'cancelled')
+      .sort(
+        (a, b) => new Date(b.departure_time).getTime() - new Date(a.departure_time).getTime(),
+      ),
+  );
+
+  async loadMyRides(): Promise<Ride[]> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      this.myRidesSignal.set([]);
+      return [];
+    }
+
+    const rides = await this.getRides();
+    const driverRides = rides.filter((ride) => ride.driver_id === user.id);
+    this.myRidesSignal.set(driverRides);
+    return driverRides;
+  }
+
+  async createRide(input: CreateRideInput): Promise<Ride> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    if (input.women_only && user.gender !== 'female') {
+      throw new Error(WOMEN_ONLY_RESTRICTED_MESSAGE);
+    }
+
+    if (!input.vehicle_id || !input.vehicle_id.trim()) {
+      throw new Error(VEHICLE_REQUIRED_MESSAGE);
+    }
+
+    const departureTime = new Date(input.departure_time).getTime();
+    if (Number.isNaN(departureTime) || departureTime <= Date.now()) {
+      throw new Error(FUTURE_DEPARTURE_MESSAGE);
+    }
+
+    const totalSeats = Number(input.total_seats);
+    if (!Number.isInteger(totalSeats) || totalSeats < 1 || totalSeats > 6) {
+      throw new Error(SEATS_RANGE_MESSAGE);
+    }
+
+    if (this.vehicleService.vehicles().length === 0) {
+      await this.vehicleService.getVehicles();
+    }
+    const vehicle = this.vehicleService.vehicles().find((v) => v.id === input.vehicle_id);
+    if (!vehicle) {
+      throw new Error(VEHICLE_REQUIRED_MESSAGE);
+    }
+    if (totalSeats > vehicle.seats) {
+      throw new Error(SEATS_EXCEED_VEHICLE_MESSAGE);
+    }
+
+    const payload: Omit<Ride, 'id'> = {
+      driver_id: user.id,
+      vehicle_id: input.vehicle_id,
+      origin: input.origin.trim(),
+      destination: input.destination.trim(),
+      meeting_point: input.meeting_point.trim(),
+      departure_time: new Date(input.departure_time).toISOString(),
+      total_seats: totalSeats,
+      available_seats: totalSeats,
+      women_only: Boolean(input.women_only),
+      status: 'open',
+      created_at: new Date().toISOString(),
+    };
+
+    try {
+      return await firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, PUBLISH_ERROR_MESSAGE);
+    }
+  }
+
+  async countAffectedPassengers(rideId: string): Promise<number> {
+    try {
+      const passengerIds = await this.getAcceptedPassengerIds(rideId);
+      return passengerIds.length;
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, COUNT_AFFECTED_PASSENGERS_ERROR_MESSAGE);
+    }
+  }
+
+  async cancelRide(rideId: string): Promise<Ride> {
+    try {
+      const passengerIds = await this.getAcceptedPassengerIds(rideId);
+      const updated = await firstValueFrom(
+        this.http.patch<Ride>(`${this.apiUrl}/rides/${rideId}`, { status: 'cancelled' }),
+      );
+      if (passengerIds.length > 0) {
+        await this.notificationService.notifyRideCancelled(updated, passengerIds);
+      }
+      this.myRidesSignal.update((rides) =>
+        rides.map((ride) =>
+          ride.id === rideId ? { ...ride, ...updated, status: 'cancelled' } : ride,
+        ),
+      );
+      return updated;
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, CANCEL_ERROR_MESSAGE);
+    }
+  }
+
+  private async getAcceptedPassengerIds(rideId: string): Promise<string[]> {
+    // TODO #4: ride_requests accepted existem apenas como seed/teste até a US05 (#4).
+    const requests = await firstValueFrom(
+      this.http.get<RideRequest[]>(`${this.apiUrl}/ride_requests`, {
+        params: { ride_id: rideId, status: 'accepted' },
+      }),
+    );
+    return Array.from(
+      new Set(
+        requests
+          .filter((request) => request.ride_id === rideId && request.status === 'accepted')
+          .map((request) => request.passenger_id),
+      ),
+    );
+  }
 
   async getRides(): Promise<Ride[]> {
     const { rides, users, vehicles, reviews } = await firstValueFrom(
@@ -116,4 +286,12 @@ function getLocalTime(value: Date): string {
   const hours = String(value.getHours()).padStart(2, '0');
   const minutes = String(value.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+function mapRideHttpError(error: unknown, fallbackMessage: string): Error {
+  if (error instanceof HttpErrorResponse && error.status === 401) {
+    return new SessionExpiredError({ cause: error });
+  }
+
+  return new Error(fallbackMessage, { cause: error });
 }

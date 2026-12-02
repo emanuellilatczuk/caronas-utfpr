@@ -32,6 +32,31 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'rides',
+    pathMatch: 'full',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/my-rides/my-rides.component').then(
+        (m) => m.MyRidesComponent
+      ),
+  },
+  {
+    path: 'rides/new',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/ride-form/ride-form.component').then(
+        (m) => m.RideFormComponent
+      ),
+  },
+  {
+    path: 'history',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/ride-history/ride-history.component').then(
+        (m) => m.RideHistoryComponent
+      ),
+  },
+  {
       path: 'profile',
       canActivate: [authGuard],
       loadComponent: () =>
