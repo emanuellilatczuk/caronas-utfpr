@@ -17,6 +17,8 @@ describe('VehicleService', () => {
   let httpTesting: HttpTestingController;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
 
+  const restUrl = `${environment.supabaseUrl}/rest/v1`;
+
   const authenticatedUser: User = {
     id: 'user-1',
     name: 'Ana Souza',
@@ -98,14 +100,16 @@ describe('VehicleService', () => {
       const vehiclesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('user_id') === 'user-1',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('user_id') === 'eq.user-1' &&
+          req.params.get('select') === '*',
       );
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('driver_id') === 'user-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('driver_id') === 'eq.user-1' &&
+          req.params.get('select') === '*',
       );
 
       vehiclesReq.flush(vehiclesResponse);
@@ -150,18 +154,19 @@ describe('VehicleService', () => {
       const checkPlateReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('plate') === 'ABC1234',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('plate') === 'eq.ABC1234' &&
+          req.params.get('select') === '*',
       );
       checkPlateReq.flush([]);
 
-      // Yield a microtask so createVehicle advances to POST after await
       await tick();
 
       const createReq = httpTesting.expectOne({
         method: 'POST',
-        url: `${environment.apiUrl}/vehicles`,
+        url: `${restUrl}/vehicles`,
       });
+      expect(createReq.request.headers.get('Prefer')).toBe('return=representation');
       expect(createReq.request.body).toEqual(
         expect.objectContaining({
           user_id: 'user-1',
@@ -172,7 +177,7 @@ describe('VehicleService', () => {
         }),
       );
       expect(typeof createReq.request.body.created_at).toBe('string');
-      createReq.flush(createdVehicle);
+      createReq.flush([createdVehicle]);
 
       const result = await promise;
       expect(result).toEqual({ ...createdVehicle, hasActiveRides: false });
@@ -190,8 +195,9 @@ describe('VehicleService', () => {
       const checkPlateReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('plate') === 'ABC1D23',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('plate') === 'eq.ABC1D23' &&
+          req.params.get('select') === '*',
       );
       checkPlateReq.flush([makeVehicle({ id: 'other-vehicle', user_id: 'user-2', plate: 'ABC1D23' })]);
 
@@ -209,8 +215,9 @@ describe('VehicleService', () => {
       const checkPlateReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('plate') === 'XYZ9K88',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('plate') === 'eq.XYZ9K88' &&
+          req.params.get('select') === '*',
       );
       checkPlateReq.flush([]);
 
@@ -218,7 +225,7 @@ describe('VehicleService', () => {
 
       const createReq = httpTesting.expectOne({
         method: 'POST',
-        url: `${environment.apiUrl}/vehicles`,
+        url: `${restUrl}/vehicles`,
       });
       createReq.flush('Erro interno', { status: 500, statusText: 'Internal Server Error' });
 
@@ -246,8 +253,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([
         makeRide({ id: 'ride-done', vehicle_id: 'vehicle-1', status: 'completed' }),
@@ -259,24 +267,28 @@ describe('VehicleService', () => {
       const checkPlateReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('plate') === 'XYZ9876',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('plate') === 'eq.XYZ9876' &&
+          req.params.get('select') === '*',
       );
       checkPlateReq.flush([makeVehicle({ id: 'vehicle-1', plate: 'XYZ9876' })]);
 
       await tick();
 
-      const patchReq = httpTesting.expectOne({
-        method: 'PATCH',
-        url: `${environment.apiUrl}/vehicles/vehicle-1`,
-      });
+      const patchReq = httpTesting.expectOne(
+        (req) =>
+          req.method === 'PATCH' &&
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('id') === 'eq.vehicle-1',
+      );
+      expect(patchReq.request.headers.get('Prefer')).toBe('return=representation');
       expect(patchReq.request.body).toEqual({
         brand_model: 'Fiat Cronos',
         color: 'Cinza',
         plate: 'XYZ9876',
         seats: 5,
       });
-      patchReq.flush(updatedVehicle);
+      patchReq.flush([updatedVehicle]);
 
       const result = await promise;
       expect(result).toEqual({ ...updatedVehicle, hasActiveRides: false });
@@ -288,8 +300,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([]);
 
@@ -298,8 +311,9 @@ describe('VehicleService', () => {
       const checkPlateReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/vehicles` &&
-          req.params.get('plate') === 'DUP1A23',
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('plate') === 'eq.DUP1A23' &&
+          req.params.get('select') === '*',
       );
       checkPlateReq.flush([makeVehicle({ id: 'vehicle-2', plate: 'DUP1A23' })]);
 
@@ -312,8 +326,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([makeRide({ vehicle_id: 'vehicle-1', status: 'open' })]);
 
@@ -328,8 +343,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([makeRide({ vehicle_id: 'vehicle-1', status: 'in_progress' })]);
 
@@ -346,8 +362,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([
         makeRide({ id: 'ride-1', vehicle_id: 'vehicle-1', status: 'completed' }),
@@ -356,10 +373,12 @@ describe('VehicleService', () => {
 
       await tick();
 
-      const deleteReq = httpTesting.expectOne({
-        method: 'DELETE',
-        url: `${environment.apiUrl}/vehicles/vehicle-1`,
-      });
+      const deleteReq = httpTesting.expectOne(
+        (req) =>
+          req.method === 'DELETE' &&
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('id') === 'eq.vehicle-1',
+      );
       deleteReq.flush(null);
 
       await expect(promise).resolves.toBeUndefined();
@@ -371,8 +390,9 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([makeRide({ vehicle_id: 'vehicle-1', status: 'open' })]);
 
@@ -387,17 +407,20 @@ describe('VehicleService', () => {
       const ridesReq = httpTesting.expectOne(
         (req) =>
           req.method === 'GET' &&
-          req.url === `${environment.apiUrl}/rides` &&
-          req.params.get('vehicle_id') === 'vehicle-1',
+          req.url === `${restUrl}/rides` &&
+          req.params.get('vehicle_id') === 'eq.vehicle-1' &&
+          req.params.get('select') === '*',
       );
       ridesReq.flush([]);
 
       await tick();
 
-      const deleteReq = httpTesting.expectOne({
-        method: 'DELETE',
-        url: `${environment.apiUrl}/vehicles/vehicle-1`,
-      });
+      const deleteReq = httpTesting.expectOne(
+        (req) =>
+          req.method === 'DELETE' &&
+          req.url === `${restUrl}/vehicles` &&
+          req.params.get('id') === 'eq.vehicle-1',
+      );
       deleteReq.flush('Erro de servidor', { status: 500, statusText: 'Internal Server Error' });
 
       await expect(promise).rejects.toThrow();

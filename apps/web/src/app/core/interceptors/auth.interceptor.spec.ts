@@ -11,6 +11,8 @@ describe('authInterceptor', () => {
   let httpTesting: HttpTestingController;
   let accessTokenSignal: WritableSignal<string | null>;
 
+  const supabaseRidesUrl = `${environment.supabaseUrl}/rest/v1/rides`;
+
   beforeEach(() => {
     accessTokenSignal = signal<string | null>(null);
 
@@ -35,50 +37,60 @@ describe('authInterceptor', () => {
     httpTesting.verify();
   });
 
-  it('deve anexar Authorization: Bearer <token> em requisições para environment.apiUrl quando há sessão ativa (CA11)', () => {
+  it('deve anexar apikey e Authorization: Bearer <token> em requisições para environment.supabaseUrl quando há sessão ativa (CA11)', () => {
     accessTokenSignal.set('jwt-token-supabase-123');
 
-    http.get(`${environment.apiUrl}/rides`).subscribe();
+    http.get(supabaseRidesUrl).subscribe();
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    expect(req.request.headers.get('apikey')).toBe(environment.supabaseKey);
     expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-token-supabase-123');
     req.flush([]);
   });
 
-  it('não deve anexar Authorization em requisições para URLs externas mesmo com sessão ativa (CA11)', () => {
+  it('não deve anexar apikey nem Authorization em requisições para URLs externas mesmo com sessão ativa (CA11)', () => {
     accessTokenSignal.set('jwt-token-supabase-123');
 
     http.get('https://viacep.com.br/ws/80010010/json/').subscribe();
 
     const req = httpTesting.expectOne('https://viacep.com.br/ws/80010010/json/');
+    expect(req.request.headers.has('apikey')).toBe(false);
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush({});
   });
 
-  it('não deve anexar Authorization em requisições para environment.apiUrl quando não há token ativo (CA11)', () => {
+  it('deve anexar apikey mas não Authorization em requisições para environment.supabaseUrl quando não há token ativo (CA11)', () => {
     accessTokenSignal.set(null);
 
-    http.get(`${environment.apiUrl}/rides`).subscribe();
+    http.get(supabaseRidesUrl).subscribe();
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    expect(req.request.headers.get('apikey')).toBe(environment.supabaseKey);
     expect(req.request.headers.has('Authorization')).toBe(false);
     req.flush([]);
   });
 
-  it('deve preservar outros cabeçalhos da requisição ao anexar Authorization', () => {
+  it('deve preservar outros cabeçalhos da requisição ao anexar apikey e Authorization', () => {
     accessTokenSignal.set('jwt-token-supabase-123');
 
     http
       .post(
-        `${environment.apiUrl}/rides`,
+        supabaseRidesUrl,
         { origin: 'UTFPR' },
-        { headers: { 'X-Custom-Header': 'passai' } }
+        {
+          headers: {
+            'X-Custom-Header': 'passai',
+            Prefer: 'return=representation',
+          },
+        },
       )
       .subscribe();
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    expect(req.request.headers.get('apikey')).toBe(environment.supabaseKey);
     expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-token-supabase-123');
     expect(req.request.headers.get('X-Custom-Header')).toBe('passai');
-    req.flush({});
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    req.flush([{}]);
   });
 });

@@ -9,6 +9,8 @@ describe('NotificationService', () => {
   let service: NotificationService;
   let httpTesting: HttpTestingController;
 
+  const notificationsUrl = `${environment.supabaseUrl}/rest/v1/notifications`;
+
   const sampleRide: Ride = {
     id: 'ride-1',
     driver_id: 'driver-1',
@@ -35,14 +37,15 @@ describe('NotificationService', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('cria uma notificação ride_cancelled em /notifications para cada passageiro afetado (CA7, RN09)', async () => {
+  it('cria uma notificação ride_cancelled em /rest/v1/notifications para cada passageiro afetado (CA7, RN09)', async () => {
     const notifyPromise = service.notifyRideCancelled(sampleRide, ['passenger-1', 'passenger-2']);
 
-    const requests = httpTesting.match(`${environment.apiUrl}/notifications`);
+    const requests = httpTesting.match(notificationsUrl);
     expect(requests.length).toBe(2);
 
     requests.forEach((req, index) => {
       expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
       const body = req.request.body as Record<string, unknown>;
       expect(body).toMatchObject({
         user_id: index === 0 ? 'passenger-1' : 'passenger-2',
@@ -54,10 +57,12 @@ describe('NotificationService', () => {
       expect((body['message'] as string).length).toBeGreaterThan(0);
       expect(typeof body['created_at']).toBe('string');
 
-      req.flush({
-        id: `notif-${index + 1}`,
-        ...body,
-      });
+      req.flush([
+        {
+          id: `notif-${index + 1}`,
+          ...body,
+        },
+      ]);
     });
 
     const result = await notifyPromise;
@@ -67,6 +72,6 @@ describe('NotificationService', () => {
   it('não faz nenhuma requisição quando não há passageiros afetados', async () => {
     const result = await service.notifyRideCancelled(sampleRide, []);
     expect(result).toEqual([]);
-    httpTesting.expectNone(`${environment.apiUrl}/notifications`);
+    httpTesting.expectNone(notificationsUrl);
   });
 });

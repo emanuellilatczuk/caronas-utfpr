@@ -1,4 +1,9 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -14,6 +19,8 @@ describe('errorInterceptor', () => {
   let httpTesting: HttpTestingController;
   let authServiceMock: { logout: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
+
+  const supabaseRidesUrl = `${environment.supabaseUrl}/rest/v1/rides`;
 
   beforeEach(() => {
     authServiceMock = {
@@ -40,16 +47,16 @@ describe('errorInterceptor', () => {
     httpTesting.verify();
   });
 
-  it('deve chamar authService.logout() e navegar para /login quando API retorna HTTP 401 (CA12)', async () => {
+  it('deve chamar authService.logout() e navegar para /login quando Supabase retorna HTTP 401 (CA12)', async () => {
     let capturedError: HttpErrorResponse | undefined;
 
-    http.get(`${environment.apiUrl}/rides`).subscribe({
+    http.get(supabaseRidesUrl).subscribe({
       error: (err: HttpErrorResponse) => {
         capturedError = err;
       },
     });
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
     req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
     await vi.waitFor(() => {
@@ -60,28 +67,58 @@ describe('errorInterceptor', () => {
     expect(capturedError?.status).toBe(401);
   });
 
-  it('não deve chamar logout nem navegar para /login quando API retorna 404 ou 500', () => {
+  it('não deve chamar logout nem navegar para /login quando API retorna 404', () => {
     let error404: HttpErrorResponse | undefined;
-    let error500: HttpErrorResponse | undefined;
 
-    http.get(`${environment.apiUrl}/rides/inexistente`).subscribe({
+    http.get(`${supabaseRidesUrl}?id=eq.inexistente`).subscribe({
       error: (err: HttpErrorResponse) => {
         error404 = err;
       },
     });
-    const req404 = httpTesting.expectOne(`${environment.apiUrl}/rides/inexistente`);
+    const req404 = httpTesting.expectOne(`${supabaseRidesUrl}?id=eq.inexistente`);
     req404.flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
 
-    http.get(`${environment.apiUrl}/rides`).subscribe({
-      error: (err: HttpErrorResponse) => {
-        error500 = err;
+    expect(error404?.status).toBe(404);
+    expect(authServiceMock.logout).not.toHaveBeenCalled();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('deve converter erro de rede (status 0) em mensagem amigável sem chamar logout', () => {
+    let capturedError: Error | undefined;
+
+    http.get(supabaseRidesUrl).subscribe({
+      error: (err: Error) => {
+        capturedError = err;
       },
     });
-    const req500 = httpTesting.expectOne(`${environment.apiUrl}/rides`);
-    req500.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
 
-    expect(error404?.status).toBe(404);
-    expect(error500?.status).toBe(500);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    req.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+    expect(capturedError).toBeInstanceOf(Error);
+    expect(capturedError?.message).toBe(
+      'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.',
+    );
+    expect(authServiceMock.logout).not.toHaveBeenCalled();
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('deve converter erro 5xx em mensagem amigável sem chamar logout', () => {
+    let capturedError: Error | undefined;
+
+    http.get(supabaseRidesUrl).subscribe({
+      error: (err: Error) => {
+        capturedError = err;
+      },
+    });
+
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
+
+    expect(capturedError).toBeInstanceOf(Error);
+    expect(capturedError?.message).toBe(
+      'O servidor está temporariamente indisponível. Tente novamente em instantes.',
+    );
     expect(authServiceMock.logout).not.toHaveBeenCalled();
     expect(routerMock.navigate).not.toHaveBeenCalled();
   });
@@ -125,12 +162,14 @@ describe('appConfig HTTP interceptors', () => {
 
     const http = TestBed.inject(HttpClient);
     const httpTesting = TestBed.inject(HttpTestingController);
+    const supabaseRidesUrl = `${environment.supabaseUrl}/rest/v1/rides`;
 
-    http.get(`${environment.apiUrl}/rides`).subscribe({
+    http.get(supabaseRidesUrl).subscribe({
       error: () => undefined,
     });
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(supabaseRidesUrl);
+    expect(req.request.headers.get('apikey')).toBe(environment.supabaseKey);
     expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-app-config-token');
     req.flush({}, { status: 401, statusText: 'Unauthorized' });
 
