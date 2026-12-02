@@ -179,7 +179,7 @@ A navegação adota a API funcional moderna do Angular (IDs 16, 17, 18, 19):
 | :---------------- | :--------------------- | :------------------- |
 | **Usuário** (Motorista / Passageiro) | `users` | `id` (PK, uuid, = `auth.users.id`), `name`, `email` (UK), `gender` ('female' \| 'male' \| 'other'), `avatar_url`, `created_at` |
 | **Veículo** | `vehicles` | `id` (PK, uuid), `user_id` (FK), `brand_model`, `color`, `plate` (UK), `seats` (int ≥ 1), `created_at` |
-| **Rota Salva** | `saved_routes` | `id` (PK, uuid), `user_id` (FK), `origin`, `destination`, `preferred_time`, `days_of_week` (string[]), `women_only` (boolean), `created_at` |
+| **Rota Salva** | `saved_routes` | `id` (PK, uuid), `user_id` (FK), `name`, `origin`, `destination`, `preferred_time`, `days_of_week` (string[]), `women_only` (boolean), `created_at` |
 | **Carona (Viagem)** | `rides` | `id` (PK, uuid), `driver_id` (FK), `vehicle_id` (FK), `origin`, `destination`, `departure_time`, `total_seats`, `available_seats`, `meeting_point`, `women_only` (boolean), `status` ('open' \| 'in_progress' \| 'completed' \| 'cancelled'), `created_at` |
 | **Solicitação de Carona** | `ride_requests` | `id` (PK, uuid), `ride_id` (FK), `passenger_id` (FK), `status` ('pending' \| 'accepted' \| 'rejected' \| 'cancelled' \| 'expired'), `meeting_point_requested`, `expires_at`, `created_at`, `validated_at` |
 | **Código PIN de Confirmação** | `ride_request_pins` | `request_id` (PK, FK → `ride_requests`), `passenger_id` (FK), `pin_code` (char 4), `created_at` |
@@ -240,6 +240,7 @@ erDiagram
     SAVED_ROUTES {
         uuid id PK
         uuid user_id FK "dono"
+        string name
         string origin
         string destination
         time preferred_time

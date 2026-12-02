@@ -490,7 +490,7 @@ describe('RideFormComponent + errorInterceptor (CA13)', () => {
     const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
 
-    const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+    const req = httpTesting.expectOne(`${environment.supabaseUrl}/rest/v1/rides`);
     expect(req.request.method).toBe('POST');
     req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 

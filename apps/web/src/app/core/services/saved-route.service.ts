@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Ride } from '../models/ride.model';
 import { SavedRoute } from '../models/saved-route.model';
@@ -31,13 +31,13 @@ export class SavedRouteService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
   private readonly rideService = inject(RideService);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   getSavedRoutes(): Promise<SavedRoute[]> {
     const user = this.requireCurrentUser();
     return firstValueFrom(
-      this.http.get<SavedRoute[]>(`${this.apiUrl}/saved_routes`, {
-        params: { user_id: user.id },
+      this.http.get<SavedRoute[]>(`${this.restUrl}/saved_routes`, {
+        params: { user_id: `eq.${user.id}`, select: '*' },
       }),
     );
   }
@@ -52,7 +52,11 @@ export class SavedRouteService {
     this.validate(savedRoute);
 
     return firstValueFrom(
-      this.http.post<SavedRoute>(`${this.apiUrl}/saved_routes`, savedRoute),
+      this.http
+        .post<SavedRoute[]>(`${this.restUrl}/saved_routes`, savedRoute, {
+          headers: { Prefer: 'return=representation' },
+        })
+        .pipe(map((rows) => rows[0])),
     );
   }
 
@@ -61,13 +65,22 @@ export class SavedRouteService {
     this.validate({ ...existing, ...changes });
 
     return firstValueFrom(
-      this.http.patch<SavedRoute>(`${this.apiUrl}/saved_routes/${id}`, changes),
+      this.http
+        .patch<SavedRoute[]>(`${this.restUrl}/saved_routes`, changes, {
+          params: { id: `eq.${id}` },
+          headers: { Prefer: 'return=representation' },
+        })
+        .pipe(map((rows) => rows[0])),
     );
   }
 
   async deleteSavedRoute(id: string): Promise<void> {
     await this.findOwnedRoute(id);
-    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/saved_routes/${id}`));
+    await firstValueFrom(
+      this.http.delete<void>(`${this.restUrl}/saved_routes`, {
+        params: { id: `eq.${id}` },
+      }),
+    );
   }
 
   async getMatchingRides(): Promise<Ride[]> {
@@ -127,7 +140,7 @@ export class SavedRouteService {
       !route.destination.trim() ||
       route.days_of_week.length === 0 ||
       !route.days_of_week.every(isValidWeekday) ||
-      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(route.preferred_time)
+      !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(route.preferred_time)
     ) {
       throw new Error('Dados da rota salva inválidos');
     }

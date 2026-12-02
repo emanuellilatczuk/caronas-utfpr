@@ -7,7 +7,7 @@ import { Gender, User } from '../models/user.model';
 import { Ride, RideReview, RideSearchCriteria, RideVehicle } from '../models/ride.model';
 import { VehicleWithLock } from '../models/vehicle.model';
 import { AuthService } from './auth.service';
-import { RideService, SessionExpiredError } from './ride.service';
+import { CreateRideInput, RideService, SessionExpiredError } from './ride.service';
 import { VehicleService } from './vehicle.service';
 
 describe('RideService', () => {
@@ -15,6 +15,8 @@ describe('RideService', () => {
   let httpTesting: HttpTestingController;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
   let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
+
+  const restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   const driver = (id: string, gender: Gender, name = `Driver ${id}`) => ({
     id,
@@ -96,7 +98,7 @@ describe('RideService', () => {
     it('deve criar carona aberta com vagas restantes iguais às totais e motorista da sessão', async () => {
       const promise = service.createRide(input);
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       expect(req.request.method).toBe('POST');
       const body = req.request.body;
       expect(body).toMatchObject({
@@ -113,13 +115,14 @@ describe('RideService', () => {
       expect(body.departure_time).toBe(new Date('2099-05-10T09:00').toISOString());
       expect(typeof body.created_at).toBe('string');
 
-      req.flush({ ...body, id: 'ride-new' });
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([{ ...body, id: 'ride-new' }]);
       await expect(promise).resolves.toMatchObject({ id: 'ride-new', status: 'open' });
     });
 
     it('não deve enviar nenhum atributo de preço, tarifa ou pagamento (RN21)', async () => {
       const promise = service.createRide(input);
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       const keys = Object.keys(req.request.body).join(' ');
       expect(keys).not.toMatch(/price|fare|payment|valor|tarifa|pagamento/i);
       req.flush({ ...req.request.body, id: 'ride-new' });
@@ -152,10 +155,10 @@ describe('RideService', () => {
     ],
   ): Promise<Ride[]> {
     const result = service.searchRides(criteria);
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
-    httpTesting.expectOne(`${environment.apiUrl}/users`).flush(users);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`).flush(vehicles);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush(reviews);
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush(rides);
+    httpTesting.expectOne(`${restUrl}/users?select=*`).flush(users);
+    httpTesting.expectOne(`${restUrl}/vehicles?select=*`).flush(vehicles);
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush(reviews);
     return result;
   }
 
@@ -265,22 +268,22 @@ describe('RideService', () => {
 
   it('hidrata motorista com nome, foto e média de avaliações derivada de reviews e veículo em getRides', async () => {
     const resultPromise = service.getRides();
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([
       ride('rated-ride', { driver_id: 'driver-female', vehicle_id: 'vehicle-1' }),
       ride('unrated-ride', { driver_id: 'driver-male', vehicle_id: 'vehicle-2' }),
     ]);
-    httpTesting.expectOne(`${environment.apiUrl}/users`).flush([
+    httpTesting.expectOne(`${restUrl}/users?select=*`).flush([
       {
         ...driver('driver-female', 'female', 'Ana Souza'),
         avatar_url: 'https://example.com/ana.jpg',
       },
       driver('driver-male', 'male', 'João Lima'),
     ]);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`).flush([
+    httpTesting.expectOne(`${restUrl}/vehicles?select=*`).flush([
       { id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' },
       { id: 'vehicle-2', brand_model: 'Honda Civic', color: 'Preto' },
     ]);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([
       {
         id: 'review-1',
         ride_id: 'ride-reviewed-1',
@@ -335,7 +338,7 @@ describe('RideService', () => {
         vehicle_id: 'vehicle-1',
       });
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       expect(req.request.method).toBe('POST');
 
       const body = req.request.body as Record<string, unknown>;
@@ -371,7 +374,8 @@ describe('RideService', () => {
         status: 'open',
         created_at: String(body['created_at']),
       };
-      req.flush(createdRide);
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([createdRide]);
 
       const result = await createPromise;
       expect(result).toEqual(createdRide);
@@ -389,7 +393,7 @@ describe('RideService', () => {
         }),
       ).rejects.toThrow('A data e o horário da carona devem ser futuros');
 
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
 
     it('rejeita vagas fora da faixa de 1 a 6 sem fazer POST (CA9)', async () => {
@@ -408,7 +412,7 @@ describe('RideService', () => {
         ).rejects.toThrow('O número de vagas deve ser de no mínimo 1 e no máximo 6');
       }
 
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
 
     it('rejeita vagas maiores que os assentos do veículo selecionado sem fazer POST (CA9)', async () => {
@@ -436,7 +440,7 @@ describe('RideService', () => {
         }),
       ).rejects.toThrow('O número de vagas não pode exceder os assentos do veículo selecionado');
 
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
 
     it('rejeita ausência de veículo ou veículo inexistente sem fazer POST (CA10)', async () => {
@@ -455,7 +459,7 @@ describe('RideService', () => {
         ).rejects.toThrow('Selecione um veículo cadastrado');
       }
 
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
 
     it('permite criar carona com women_only true quando a motorista tem gênero female (CA3)', async () => {
@@ -472,12 +476,13 @@ describe('RideService', () => {
         women_only: true,
       });
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       expect(req.request.method).toBe('POST');
       expect((req.request.body as Record<string, unknown>)['women_only']).toBe(true);
 
       const createdRide = ride('ride-women-only', { women_only: true });
-      req.flush(createdRide);
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([createdRide]);
 
       const result = await createPromise;
       expect(result.women_only).toBe(true);
@@ -502,7 +507,7 @@ describe('RideService', () => {
         ).rejects.toThrow();
       }
 
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
 
     it('traduz erro HTTP 401 para SessionExpiredError (CA13)', async () => {
@@ -515,7 +520,7 @@ describe('RideService', () => {
         vehicle_id: 'vehicle-1',
       });
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
       await expect(createPromise).rejects.toThrow(SessionExpiredError);
@@ -531,7 +536,7 @@ describe('RideService', () => {
         vehicle_id: 'vehicle-1',
       });
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const req = httpTesting.expectOne(`${restUrl}/rides`);
       req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
 
       await expect(createPromise).rejects.toThrow(
@@ -572,14 +577,14 @@ describe('RideService', () => {
       ];
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush(rides);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female'), driver('driver-male', 'male')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
 
       const result = await loadPromise;
 
@@ -607,7 +612,7 @@ describe('RideService', () => {
 
       expect(result).toEqual([]);
       expect(service.myRides()).toEqual([]);
-      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+      httpTesting.expectNone(`${restUrl}/rides`);
     });
   });
 
@@ -649,14 +654,14 @@ describe('RideService', () => {
       ];
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush(rides);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female'), driver('driver-male', 'male')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
 
       await loadPromise;
 
@@ -677,14 +682,14 @@ describe('RideService', () => {
       });
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
       await loadPromise;
 
       expect(service.openRides().map((r) => r.id)).toEqual(['ride-to-cancel']);
@@ -693,19 +698,20 @@ describe('RideService', () => {
       const cancelPromise = service.cancelRide('ride-to-cancel');
 
       const requestsReq = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-to-cancel&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-to-cancel&status=eq.accepted&select=*`,
       );
       expect(requestsReq.request.method).toBe('GET');
       requestsReq.flush([]);
 
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-to-cancel`);
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-to-cancel`);
       expect(req.request.method).toBe('PATCH');
       expect(req.request.body).toEqual({ status: 'cancelled' });
 
       const updatedRide: Ride = { ...openRide, status: 'cancelled' };
-      req.flush(updatedRide);
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([updatedRide]);
 
       const result = await cancelPromise;
       expect(result.status).toBe('cancelled');
@@ -722,11 +728,11 @@ describe('RideService', () => {
       const countPromise = service.countAffectedPassengers('ride-with-passengers');
 
       const req = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-with-passengers&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-with-passengers&status=eq.accepted&select=*`,
       );
       expect(req.request.method).toBe('GET');
-      expect(req.request.params.get('ride_id')).toBe('ride-with-passengers');
-      expect(req.request.params.get('status')).toBe('accepted');
+      expect(req.request.params.get('ride_id')).toBe('eq.ride-with-passengers');
+      expect(req.request.params.get('status')).toBe('eq.accepted');
       req.flush([
         {
           id: 'req-1',
@@ -752,7 +758,7 @@ describe('RideService', () => {
       const countPromise = service.countAffectedPassengers('ride-with-passengers');
 
       const req = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-with-passengers&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-with-passengers&status=eq.accepted&select=*`,
       );
       req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
@@ -763,7 +769,7 @@ describe('RideService', () => {
       const countPromise = service.countAffectedPassengers('ride-with-passengers');
 
       const req = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-with-passengers&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-with-passengers&status=eq.accepted&select=*`,
       );
       req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
 
@@ -780,20 +786,20 @@ describe('RideService', () => {
       });
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
       await loadPromise;
 
       const cancelPromise = service.cancelRide('ride-with-2-passengers');
 
       const requestsReq = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-with-2-passengers&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-with-2-passengers&status=eq.accepted&select=*`,
       );
       expect(requestsReq.request.method).toBe('GET');
       // TODO #4: ride_requests accepted existem apenas como seed/teste até a US05 (#4).
@@ -817,16 +823,17 @@ describe('RideService', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const patchReq = httpTesting.expectOne(
-        `${environment.apiUrl}/rides/ride-with-2-passengers`,
+        `${restUrl}/rides?id=eq.ride-with-2-passengers`,
       );
       expect(patchReq.request.method).toBe('PATCH');
       expect(patchReq.request.body).toEqual({ status: 'cancelled' });
       const updatedRide: Ride = { ...openRide, status: 'cancelled' };
-      patchReq.flush(updatedRide);
+      expect(patchReq.request.headers.get('Prefer')).toBe('return=representation');
+      patchReq.flush([updatedRide]);
 
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const notifReqs = httpTesting.match(`${environment.apiUrl}/notifications`);
+      const notifReqs = httpTesting.match(`${restUrl}/notifications`);
       expect(notifReqs.length).toBe(2);
       expect(notifReqs.map((r) => (r.request.body as Record<string, unknown>)['user_id'])).toEqual([
         'passenger-1',
@@ -838,7 +845,8 @@ describe('RideService', () => {
         expect((r.request.body as Record<string, unknown>)['ride_id']).toBe(
           'ride-with-2-passengers',
         );
-        r.flush({ id: `notif-${idx + 1}`, ...r.request.body });
+        expect(r.request.headers.get('Prefer')).toBe('return=representation');
+        r.flush([{ id: `notif-${idx + 1}`, ...r.request.body }]);
       });
 
       const result = await cancelPromise;
@@ -853,20 +861,20 @@ describe('RideService', () => {
       });
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
       await loadPromise;
 
       const cancelPromise = service.cancelRide('ride-fail-requests');
 
       const requestsReq = httpTesting.expectOne(
-        `${environment.apiUrl}/ride_requests?ride_id=ride-fail-requests&status=accepted`,
+        `${restUrl}/ride_requests?ride_id=eq.ride-fail-requests&status=eq.accepted&select=*`,
       );
       requestsReq.flush(
         { message: 'Server Error' },
@@ -876,7 +884,7 @@ describe('RideService', () => {
       await expect(cancelPromise).rejects.toThrow(
         'Não foi possível cancelar a carona. Tente novamente.',
       );
-      httpTesting.expectNone(`${environment.apiUrl}/rides/ride-fail-requests`);
+      httpTesting.expectNone(`${restUrl}/rides?id=eq.ride-fail-requests`);
       expect(service.openRides().map((r) => r.id)).toEqual(['ride-fail-requests']);
       expect(service.cancelledRides()).toEqual([]);
     });
@@ -889,23 +897,23 @@ describe('RideService', () => {
       });
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
       await loadPromise;
 
       const cancelPromise = service.cancelRide('ride-fail-cancel');
       httpTesting
-        .expectOne(`${environment.apiUrl}/ride_requests?ride_id=ride-fail-cancel&status=accepted`)
+        .expectOne(`${restUrl}/ride_requests?ride_id=eq.ride-fail-cancel&status=eq.accepted&select=*`)
         .flush([]);
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-fail-cancel`);
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-fail-cancel`);
       req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
 
       await expect(cancelPromise).rejects.toThrow(
@@ -923,23 +931,23 @@ describe('RideService', () => {
       });
 
       const loadPromise = service.loadMyRides();
-      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/users`)
+        .expectOne(`${restUrl}/users?select=*`)
         .flush([driver('driver-female', 'female')]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/vehicles`)
+        .expectOne(`${restUrl}/vehicles?select=*`)
         .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
       await loadPromise;
 
       const cancelPromise = service.cancelRide('ride-401-cancel');
       httpTesting
-        .expectOne(`${environment.apiUrl}/ride_requests?ride_id=ride-401-cancel&status=accepted`)
+        .expectOne(`${restUrl}/ride_requests?ride_id=eq.ride-401-cancel&status=eq.accepted&select=*`)
         .flush([]);
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-401-cancel`);
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-401-cancel`);
       req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
       await expect(cancelPromise).rejects.toThrow(SessionExpiredError);

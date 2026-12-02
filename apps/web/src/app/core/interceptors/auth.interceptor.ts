@@ -4,17 +4,19 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const token = authService.accessToken();
-
-  if (token && req.url.startsWith(environment.apiUrl)) {
-    const authReq = req.clone({
-      setHeaders: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return next(authReq);
+  if (!req.url.startsWith(environment.supabaseUrl)) {
+    return next(req);
   }
 
-  return next(req);
+  const authService = inject(AuthService);
+  const token = authService.accessToken();
+  const headers: Record<string, string> = {
+    apikey: environment.supabaseKey,
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  return next(req.clone({ setHeaders: headers }));
 };

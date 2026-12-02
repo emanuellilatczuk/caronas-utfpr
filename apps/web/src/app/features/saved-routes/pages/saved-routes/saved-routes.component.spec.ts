@@ -664,13 +664,14 @@ describe('SavedRoutesComponent — aba Sugestões de Match integrada à camada d
   ];
 
   function flushNormalizedMatchRequests(rides: Ride[] = [normalizedRideRecord]): void {
+    const restUrl = `${environment.supabaseUrl}/rest/v1`;
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`)
       .flush([savedRouteRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
-    httpTesting.expectOne(`${environment.apiUrl}/users`).flush([driverUserRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`).flush([vehicleRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush(reviewRecords);
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush(rides);
+    httpTesting.expectOne(`${restUrl}/users?select=*`).flush([driverUserRecord]);
+    httpTesting.expectOne(`${restUrl}/vehicles?select=*`).flush([vehicleRecord]);
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush(reviewRecords);
   }
 
   beforeEach(async () => {
@@ -703,7 +704,7 @@ describe('SavedRoutesComponent — aba Sugestões de Match integrada à camada d
     fixture = TestBed.createComponent(SavedRoutesComponent);
     fixture.detectChanges();
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${environment.supabaseUrl}/rest/v1/saved_routes?user_id=eq.user-1&select=*`)
       .flush([savedRouteRecord]);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -723,7 +724,7 @@ describe('SavedRoutesComponent — aba Sugestões de Match integrada à camada d
     expect(matchesTab.getAttribute('aria-selected')).toBe('false');
     expect(fixture.debugElement.query(By.css('[data-testid="panel-saved-routes"]'))).toBeTruthy();
     expect(fixture.debugElement.query(By.css('[data-testid="panel-match-suggestions"]'))).toBeNull();
-    httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    httpTesting.expectNone(`${environment.supabaseUrl}/rest/v1/rides?select=*`);
 
     matchesTab.click();
     flushNormalizedMatchRequests();
@@ -812,13 +813,13 @@ describe('SavedRoutesComponent — aba Sugestões de Match integrada à camada d
     fixture.debugElement.query(By.css('[data-testid="tab-match-suggestions"]'))
       .nativeElement.click();
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${environment.supabaseUrl}/rest/v1/saved_routes?user_id=eq.user-1&select=*`)
       .flush([savedRouteRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/users`).flush([driverUserRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`).flush([vehicleRecord]);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush(reviewRecords);
+    httpTesting.expectOne(`${environment.supabaseUrl}/rest/v1/users?select=*`).flush([driverUserRecord]);
+    httpTesting.expectOne(`${environment.supabaseUrl}/rest/v1/vehicles?select=*`).flush([vehicleRecord]);
+    httpTesting.expectOne(`${environment.supabaseUrl}/rest/v1/reviews?select=*`).flush(reviewRecords);
     httpTesting
-      .expectOne(`${environment.apiUrl}/rides`)
+      .expectOne(`${environment.supabaseUrl}/rest/v1/rides?select=*`)
       .flush('Falha na rede', { status: 500, statusText: 'Internal Server Error' });
     await fixture.whenStable();
     fixture.detectChanges();

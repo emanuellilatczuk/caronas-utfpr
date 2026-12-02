@@ -16,6 +16,8 @@ describe('SavedRouteService', () => {
   let httpTesting: HttpTestingController;
   let authService: AuthService;
 
+  const restUrl = `${environment.supabaseUrl}/rest/v1`;
+
   const defaultDriver: User = {
     id: 'driver-1',
     name: 'Ana Souza',
@@ -84,9 +86,9 @@ describe('SavedRouteService', () => {
     vehicles: RideVehicle[] = [defaultVehicle],
     reviews: RideReview[] = defaultReviews,
   ): void {
-    httpTesting.expectOne(`${environment.apiUrl}/users`).flush(users);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`).flush(vehicles);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush(reviews);
+    httpTesting.expectOne(`${restUrl}/users?select=*`).flush(users);
+    httpTesting.expectOne(`${restUrl}/vehicles?select=*`).flush(vehicles);
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush(reviews);
   }
 
   beforeEach(() => {
@@ -110,9 +112,7 @@ describe('SavedRouteService', () => {
 
   it('lista somente as rotas do usuário autenticado, inclusive quando não há resultados', async () => {
     const result = service.getSavedRoutes();
-    const request = httpTesting.expectOne(
-      `${environment.apiUrl}/saved_routes?user_id=user-1`,
-    );
+    const request = httpTesting.expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`);
     expect(request.request.method).toBe('GET');
     request.flush([]);
 
@@ -127,16 +127,33 @@ describe('SavedRouteService', () => {
       days_of_week: ['monday'],
       preferred_time: '09:00',
     });
-    const request = httpTesting.expectOne(`${environment.apiUrl}/saved_routes`);
+    const request = httpTesting.expectOne(`${restUrl}/saved_routes`);
     expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Prefer')).toBe('return=representation');
     expect(request.request.body).toMatchObject({
       user_id: 'user-1',
       women_only: false,
       name: 'Casa ao Campus',
     });
-    request.flush(savedRoute());
+    request.flush([savedRoute()]);
 
     await expect(result).resolves.toEqual(savedRoute());
+  });
+
+  it('aceita preferred_time no formato HH:MM:SS retornado pelo PostgreSQL', async () => {
+    const result = service.createSavedRoute({
+      name: 'Casa ao Campus',
+      origin: 'São João',
+      destination: 'Centro',
+      days_of_week: ['monday'],
+      preferred_time: '09:00:00',
+    });
+    const request = httpTesting.expectOne(`${restUrl}/saved_routes`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Prefer')).toBe('return=representation');
+    request.flush([savedRoute({ preferred_time: '09:00:00' })]);
+
+    await expect(result).resolves.toMatchObject({ preferred_time: '09:00:00' });
   });
 
   it('não persiste uma rota inválida', async () => {
@@ -149,7 +166,7 @@ describe('SavedRouteService', () => {
     });
 
     await expect(result).rejects.toThrow();
-    httpTesting.expectNone(`${environment.apiUrl}/saved_routes`);
+    httpTesting.expectNone(`${restUrl}/saved_routes`);
   });
 
   it('aceita os sete dias da semana previstos no contrato', async () => {
@@ -170,10 +187,11 @@ describe('SavedRouteService', () => {
       preferred_time: '09:00',
     });
 
-    const request = httpTesting.expectOne(`${environment.apiUrl}/saved_routes`);
+    const request = httpTesting.expectOne(`${restUrl}/saved_routes`);
     expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Prefer')).toBe('return=representation');
     expect(request.request.body.days_of_week).toEqual(daysOfWeek);
-    request.flush(savedRoute({ days_of_week: daysOfWeek }));
+    request.flush([savedRoute({ days_of_week: daysOfWeek })]);
 
     await expect(result).resolves.toMatchObject({ days_of_week: daysOfWeek });
   });
@@ -187,8 +205,8 @@ describe('SavedRouteService', () => {
         days_of_week: daysOfWeek,
         preferred_time: '09:00',
       });
-      const requests = httpTesting.match(`${environment.apiUrl}/saved_routes`);
-      requests.forEach((request) => request.flush(savedRoute({ days_of_week: daysOfWeek })));
+      const requests = httpTesting.match(`${restUrl}/saved_routes`);
+      requests.forEach((request) => request.flush([savedRoute({ days_of_week: daysOfWeek })]));
 
       expect(requests).toHaveLength(0);
       await expect(result).rejects.toThrow();
@@ -198,16 +216,17 @@ describe('SavedRouteService', () => {
   it('localiza e atualiza uma rota pertencente ao usuário autenticado', async () => {
     const result = service.updateSavedRoute('route-1', { name: 'Casa à UTFPR' });
     const listRequest = httpTesting.expectOne(
-      `${environment.apiUrl}/saved_routes?user_id=user-1`,
+      `${restUrl}/saved_routes?user_id=eq.user-1&select=*`,
     );
     listRequest.flush([savedRoute()]);
     await Promise.resolve();
     await Promise.resolve();
 
-    const updateRequest = httpTesting.expectOne(`${environment.apiUrl}/saved_routes/route-1`);
+    const updateRequest = httpTesting.expectOne(`${restUrl}/saved_routes?id=eq.route-1`);
     expect(updateRequest.request.method).toBe('PATCH');
+    expect(updateRequest.request.headers.get('Prefer')).toBe('return=representation');
     expect(updateRequest.request.body).toEqual({ name: 'Casa à UTFPR' });
-    updateRequest.flush(savedRoute({ name: 'Casa à UTFPR' }));
+    updateRequest.flush([savedRoute({ name: 'Casa à UTFPR' })]);
 
     await expect(result).resolves.toMatchObject({ name: 'Casa à UTFPR' });
   });
@@ -215,13 +234,13 @@ describe('SavedRouteService', () => {
   it('exclui uma rota pertencente ao usuário autenticado', async () => {
     const result = service.deleteSavedRoute('route-1');
     const listRequest = httpTesting.expectOne(
-      `${environment.apiUrl}/saved_routes?user_id=user-1`,
+      `${restUrl}/saved_routes?user_id=eq.user-1&select=*`,
     );
     listRequest.flush([savedRoute()]);
     await Promise.resolve();
     await Promise.resolve();
 
-    const deleteRequest = httpTesting.expectOne(`${environment.apiUrl}/saved_routes/route-1`);
+    const deleteRequest = httpTesting.expectOne(`${restUrl}/saved_routes?id=eq.route-1`);
     expect(deleteRequest.request.method).toBe('DELETE');
     deleteRequest.flush(null);
 
@@ -231,7 +250,7 @@ describe('SavedRouteService', () => {
   it('cruza rotas por texto normalizado, dia e janela inclusiva de ±1 hora', async () => {
     const result = service.getMatchingRides();
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`)
       .flush([
         savedRoute({
           origin: '  SAO   JOAO ',
@@ -240,7 +259,7 @@ describe('SavedRouteService', () => {
           preferred_time: '09:00',
         }),
       ]);
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([
       ride('at-boundary'),
       ride('too-late', { departure_time: timestamp('2099-05-11', '10:01') }),
       ride('wrong-day', { departure_time: timestamp('2099-05-12', '09:00') }),
@@ -257,7 +276,7 @@ describe('SavedRouteService', () => {
   it('não trata a janela de horário como circular no mesmo dia', async () => {
     const result = service.getMatchingRides();
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`)
       .flush([
         savedRoute({
           days_of_week: ['sunday'],
@@ -265,7 +284,7 @@ describe('SavedRouteService', () => {
         }),
       ]);
     httpTesting
-      .expectOne(`${environment.apiUrl}/rides`)
+      .expectOne(`${restUrl}/rides?select=*`)
       .flush([
         ride('within-minus-one-hour', {
           departure_time: timestamp('2099-05-10', '22:30'),
@@ -290,10 +309,10 @@ describe('SavedRouteService', () => {
       });
       const result = service.getMatchingRides();
       httpTesting
-        .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+        .expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`)
         .flush([savedRoute()]);
       httpTesting
-        .expectOne(`${environment.apiUrl}/rides`)
+        .expectOne(`${restUrl}/rides?select=*`)
         .flush([ride(`women-only-${gender}`, { women_only: true })]);
       flushRideHydration();
       return result;
@@ -307,9 +326,9 @@ describe('SavedRouteService', () => {
   it('hidrata motorista (nome, foto e nota média derivada de reviews) e veículo nas caronas compatíveis', async () => {
     const result = service.getMatchingRides();
     httpTesting
-      .expectOne(`${environment.apiUrl}/saved_routes?user_id=user-1`)
+      .expectOne(`${restUrl}/saved_routes?user_id=eq.user-1&select=*`)
       .flush([savedRoute()]);
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([
       ride('ride-rated', { driver_id: 'driver-1', vehicle_id: 'vehicle-1' }),
       ride('ride-unrated', { driver_id: 'driver-2', vehicle_id: 'vehicle-2' }),
     ]);

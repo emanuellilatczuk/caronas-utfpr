@@ -41,19 +41,13 @@ A partir da entrega 3.
 
        npm install
 
-3. **Iniciar a API local (`json-server`):**
-
-       npm run api
-
-   A API ficará disponível em `http://localhost:3000` utilizando os dados de `db.json`.
-
-4. **Iniciar a aplicação Angular (em outro terminal):**
+3. **Iniciar a aplicação Angular:**
 
        npm start
 
    Acesse `http://localhost:4200` no navegador.
 
-5. **Executar a suíte de testes e o linter (em um terceiro terminal):**
+4. **Executar a suíte de testes e o linter (em outro terminal):**
 
        npm test
        npm run lint
