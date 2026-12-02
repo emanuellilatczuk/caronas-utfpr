@@ -76,14 +76,15 @@ describe('RideHistoryComponent', () => {
   });
 
   function flushRides(rides: Ride[]): void {
-    httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
+    const restUrl = `${environment.supabaseUrl}/rest/v1`;
+    httpTesting.expectOne(`${restUrl}/rides?select=*`).flush(rides);
     httpTesting
-      .expectOne(`${environment.apiUrl}/users`)
+      .expectOne(`${restUrl}/users?select=*`)
       .flush([makeUser('driver-1'), makeUser('driver-2')]);
     httpTesting
-      .expectOne(`${environment.apiUrl}/vehicles`)
+      .expectOne(`${restUrl}/vehicles?select=*`)
       .flush([{ id: 'veh-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
   }
 
   it('lista apenas caronas completed e cancelled do motorista logado, ordenadas da mais recente para a mais antiga (CA5)', async () => {
@@ -169,13 +170,14 @@ describe('RideHistoryComponent', () => {
   });
 
   it('exibe mensagem de erro quando o carregamento falha', async () => {
+    const restUrl = `${environment.supabaseUrl}/rest/v1`;
     fixture.detectChanges();
     httpTesting
-      .expectOne(`${environment.apiUrl}/rides`)
+      .expectOne(`${restUrl}/rides?select=*`)
       .flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
-    httpTesting.expectOne(`${environment.apiUrl}/users`);
-    httpTesting.expectOne(`${environment.apiUrl}/vehicles`);
-    httpTesting.expectOne(`${environment.apiUrl}/reviews`);
+    httpTesting.expectOne(`${restUrl}/users?select=*`);
+    httpTesting.expectOne(`${restUrl}/vehicles?select=*`);
+    httpTesting.expectOne(`${restUrl}/reviews?select=*`);
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
     fixture.detectChanges();

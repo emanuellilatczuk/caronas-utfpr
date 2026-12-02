@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { User } from '../models/user.model';
 import { RideRequest } from '../models/ride-request.model';
@@ -45,7 +45,6 @@ const VEHICLE_REQUIRED_MESSAGE = 'Selecione um veículo cadastrado';
 const WOMEN_ONLY_RESTRICTED_MESSAGE =
   'O Modo Elas por Elas é exclusivo para motoristas do gênero feminino';
 
-// TODO: Migrar persistência de rides para o Supabase na Entrega 3.
 @Injectable({
   providedIn: 'root',
 })
@@ -54,7 +53,7 @@ export class RideService {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly vehicleService = inject(VehicleService);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   private readonly myRidesSignal = signal<Ride[]>([]);
   readonly myRides = this.myRidesSignal.asReadonly();
@@ -137,7 +136,13 @@ export class RideService {
     };
 
     try {
-      return await firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
+      return await firstValueFrom(
+        this.http
+          .post<Ride[]>(`${this.restUrl}/rides`, payload, {
+            headers: { Prefer: 'return=representation' },
+          })
+          .pipe(map((rows) => rows[0])),
+      );
     } catch (error: unknown) {
       throw mapRideHttpError(error, PUBLISH_ERROR_MESSAGE);
     }
@@ -156,7 +161,16 @@ export class RideService {
     try {
       const passengerIds = await this.getAcceptedPassengerIds(rideId);
       const updated = await firstValueFrom(
-        this.http.patch<Ride>(`${this.apiUrl}/rides/${rideId}`, { status: 'cancelled' }),
+        this.http
+          .patch<Ride[]>(
+            `${this.restUrl}/rides`,
+            { status: 'cancelled' },
+            {
+              params: { id: `eq.${rideId}` },
+              headers: { Prefer: 'return=representation' },
+            },
+          )
+          .pipe(map((rows) => rows[0])),
       );
       if (passengerIds.length > 0) {
         await this.notificationService.notifyRideCancelled(updated, passengerIds);
@@ -175,8 +189,8 @@ export class RideService {
   private async getAcceptedPassengerIds(rideId: string): Promise<string[]> {
     // TODO #4: ride_requests accepted existem apenas como seed/teste até a US05 (#4).
     const requests = await firstValueFrom(
-      this.http.get<RideRequest[]>(`${this.apiUrl}/ride_requests`, {
-        params: { ride_id: rideId, status: 'accepted' },
+      this.http.get<RideRequest[]>(`${this.restUrl}/ride_requests`, {
+        params: { ride_id: `eq.${rideId}`, status: 'eq.accepted', select: '*' },
       }),
     );
     return Array.from(
@@ -191,10 +205,14 @@ export class RideService {
   async getRides(): Promise<Ride[]> {
     const { rides, users, vehicles, reviews } = await firstValueFrom(
       forkJoin({
-        rides: this.http.get<Ride[]>(`${this.apiUrl}/rides`),
-        users: this.http.get<User[]>(`${this.apiUrl}/users`),
-        vehicles: this.http.get<RideVehicle[]>(`${this.apiUrl}/vehicles`),
-        reviews: this.http.get<RideReview[]>(`${this.apiUrl}/reviews`),
+        rides: this.http.get<Ride[]>(`${this.restUrl}/rides`, { params: { select: '*' } }),
+        users: this.http.get<User[]>(`${this.restUrl}/users`, { params: { select: '*' } }),
+        vehicles: this.http.get<RideVehicle[]>(`${this.restUrl}/vehicles`, {
+          params: { select: '*' },
+        }),
+        reviews: this.http.get<RideReview[]>(`${this.restUrl}/reviews`, {
+          params: { select: '*' },
+        }),
       }),
     );
     const ratingsByDriver = new Map<string, number[]>();

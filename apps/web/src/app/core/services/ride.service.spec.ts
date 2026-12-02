@@ -374,7 +374,8 @@ describe('RideService', () => {
         status: 'open',
         created_at: String(body['created_at']),
       };
-      req.flush(createdRide);
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([createdRide]);
 
       const result = await createPromise;
       expect(result).toEqual(createdRide);
@@ -480,7 +481,8 @@ describe('RideService', () => {
       expect((req.request.body as Record<string, unknown>)['women_only']).toBe(true);
 
       const createdRide = ride('ride-women-only', { women_only: true });
-      req.flush(createdRide);
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      req.flush([createdRide]);
 
       const result = await createPromise;
       expect(result.women_only).toBe(true);

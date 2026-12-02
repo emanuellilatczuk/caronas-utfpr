@@ -41,7 +41,7 @@ export function seatsRange(min: number, max: number): ValidatorFn {
  * do veículo selecionado (`vehicle_id`) (RN04).
  */
 export function seatsWithinVehicle(
-  vehicles: () => ReadonlyArray<{ id: string; seats: number }>,
+  vehicles: () => readonly { id: string; seats: number }[],
 ): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
     const vehicleId = group.get('vehicle_id')?.value;

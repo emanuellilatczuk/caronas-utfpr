@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Ride } from '../models/ride.model';
 import { User } from '../models/user.model';
@@ -22,20 +22,24 @@ function isActiveRideStatus(status: Ride['status']): boolean {
   return status === 'open' || status === 'in_progress';
 }
 
-// TODO: Migrar persistência de vehicles e consulta de rides para o Supabase na Entrega 3.
 @Injectable({
   providedIn: 'root',
 })
 export class VehicleService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
-  private readonly apiUrl = environment.apiUrl;
+  private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   private readonly _vehicles = signal<VehicleWithLock[]>([]);
   readonly vehicles = this._vehicles.asReadonly();
   readonly hasVehicles = computed(() => this.vehicles().length > 0);
   readonly activeRideVehicleIds = computed(
-    () => new Set(this.vehicles().filter((vehicle) => vehicle.hasActiveRides).map((vehicle) => vehicle.id)),
+    () =>
+      new Set(
+        this.vehicles()
+          .filter((vehicle) => vehicle.hasActiveRides)
+          .map((vehicle) => vehicle.id),
+      ),
   );
 
   /**
@@ -46,11 +50,11 @@ export class VehicleService {
 
     const { vehicles, rides } = await firstValueFrom(
       forkJoin({
-        vehicles: this.http.get<Vehicle[]>(`${this.apiUrl}/vehicles`, {
-          params: { user_id: user.id },
+        vehicles: this.http.get<Vehicle[]>(`${this.restUrl}/vehicles`, {
+          params: { user_id: `eq.${user.id}`, select: '*' },
         }),
-        rides: this.http.get<Ride[]>(`${this.apiUrl}/rides`, {
-          params: { driver_id: user.id },
+        rides: this.http.get<Ride[]>(`${this.restUrl}/rides`, {
+          params: { driver_id: `eq.${user.id}`, select: '*' },
         }),
       }),
     );
@@ -85,7 +89,11 @@ export class VehicleService {
     };
 
     const created = await firstValueFrom(
-      this.http.post<Vehicle>(`${this.apiUrl}/vehicles`, payload),
+      this.http
+        .post<Vehicle[]>(`${this.restUrl}/vehicles`, payload, {
+          headers: { Prefer: 'return=representation' },
+        })
+        .pipe(map((rows) => rows[0])),
     );
 
     const createdWithLock: VehicleWithLock = { ...created, hasActiveRides: false };
@@ -108,7 +116,12 @@ export class VehicleService {
     }
 
     const updated = await firstValueFrom(
-      this.http.patch<Vehicle>(`${this.apiUrl}/vehicles/${id}`, payload),
+      this.http
+        .patch<Vehicle[]>(`${this.restUrl}/vehicles`, payload, {
+          params: { id: `eq.${id}` },
+          headers: { Prefer: 'return=representation' },
+        })
+        .pipe(map((rows) => rows[0])),
     );
 
     const updatedWithLock: VehicleWithLock = { ...updated, hasActiveRides: false };
@@ -125,7 +138,11 @@ export class VehicleService {
     this.requireCurrentUser();
     await this.ensureNoActiveRides(id);
 
-    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/vehicles/${id}`));
+    await firstValueFrom(
+      this.http.delete<void>(`${this.restUrl}/vehicles`, {
+        params: { id: `eq.${id}` },
+      }),
+    );
     this._vehicles.update((list) => list.filter((vehicle) => vehicle.id !== id));
   }
 
@@ -142,8 +159,8 @@ export class VehicleService {
     excludeVehicleId?: string,
   ): Promise<void> {
     const existing = await firstValueFrom(
-      this.http.get<Vehicle[]>(`${this.apiUrl}/vehicles`, {
-        params: { plate: normalizedPlate },
+      this.http.get<Vehicle[]>(`${this.restUrl}/vehicles`, {
+        params: { plate: `eq.${normalizedPlate}`, select: '*' },
       }),
     );
 
@@ -155,8 +172,8 @@ export class VehicleService {
 
   private async ensureNoActiveRides(vehicleId: string): Promise<void> {
     const rides = await firstValueFrom(
-      this.http.get<Ride[]>(`${this.apiUrl}/rides`, {
-        params: { vehicle_id: vehicleId },
+      this.http.get<Ride[]>(`${this.restUrl}/rides`, {
+        params: { vehicle_id: `eq.${vehicleId}`, select: '*' },
       }),
     );
 
