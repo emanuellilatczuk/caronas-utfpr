@@ -32,6 +32,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'rides',
+    pathMatch: 'full',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/my-rides/my-rides.component').then(
+        (m) => m.MyRidesComponent
+      ),
+  },
+  {
     path: 'rides/new',
     canActivate: [authGuard],
     loadComponent: () =>

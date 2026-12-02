@@ -49,7 +49,7 @@
   - Teste primeiro: com erro 500, o formulário mantém os valores, mostra a mensagem e reabilita o botão. Durante a requisição pendente, um segundo clique não gera um segundo POST. Com 401, nenhum sucesso é exibido e o interceptor é acionado.
   - Arquivos previstos: `ride-form.component.*`
 
-- [ ] **Tarefa 7 — Listar minhas caronas por status**
+- [x] **Tarefa 7 — Listar minhas caronas por status**
   - Cobre: CA4
   - Teste primeiro: `my-rides.component.spec.ts` prova os grupos Abertas/Concluídas/Canceladas com os campos de cada status (incluindo aberta com data passada em Abertas) e o estado vazio com atalho para `/rides/new`. O teste do service prova que só vêm caronas do `driver_id` logado.
   - Arquivos previstos: `features/rides/pages/my-rides/*`, `ride.service.ts`, `app.routes.ts`, `db.json` (seed)

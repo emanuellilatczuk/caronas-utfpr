@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { User } from '../models/user.model';
@@ -49,6 +49,30 @@ export class RideService {
   private readonly authService = inject(AuthService);
   private readonly vehicleService = inject(VehicleService);
   private readonly apiUrl = environment.apiUrl;
+
+  private readonly myRidesSignal = signal<Ride[]>([]);
+  readonly myRides = this.myRidesSignal.asReadonly();
+  readonly openRides = computed(() => this.myRides().filter((ride) => ride.status === 'open'));
+  // TODO #4: transição para completed será implementada na US05 (#4); hoje existe apenas em dados de seed.
+  readonly completedRides = computed(() =>
+    this.myRides().filter((ride) => ride.status === 'completed'),
+  );
+  readonly cancelledRides = computed(() =>
+    this.myRides().filter((ride) => ride.status === 'cancelled'),
+  );
+
+  async loadMyRides(): Promise<Ride[]> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      this.myRidesSignal.set([]);
+      return [];
+    }
+
+    const rides = await this.getRides();
+    const driverRides = rides.filter((ride) => ride.driver_id === user.id);
+    this.myRidesSignal.set(driverRides);
+    return driverRides;
+  }
 
   async createRide(input: CreateRideInput): Promise<Ride> {
     const user = this.authService.currentUser();

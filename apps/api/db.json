@@ -59,6 +59,34 @@
       "women_only": false,
       "status": "open",
       "created_at": "2026-11-20T12:00:00.000Z"
+    },
+    {
+      "id": "ride-completed-seed",
+      "driver_id": "driver-female",
+      "vehicle_id": "vehicle-ana",
+      "origin": "UTFPR Centro",
+      "destination": "Terminal Central",
+      "departure_time": "2026-11-15T18:00:00.000Z",
+      "total_seats": 4,
+      "available_seats": 1,
+      "meeting_point": "Portaria Principal",
+      "women_only": false,
+      "status": "completed",
+      "created_at": "2026-11-10T12:00:00.000Z"
+    },
+    {
+      "id": "ride-cancelled-seed",
+      "driver_id": "driver-female",
+      "vehicle_id": "vehicle-ana",
+      "origin": "UTFPR Centro",
+      "destination": "Campus Ecoville",
+      "departure_time": "2026-11-18T08:00:00.000Z",
+      "total_seats": 3,
+      "available_seats": 3,
+      "meeting_point": "Bloco A",
+      "women_only": true,
+      "status": "cancelled",
+      "created_at": "2026-11-12T12:00:00.000Z"
     }
   ],
   "vehicles": [

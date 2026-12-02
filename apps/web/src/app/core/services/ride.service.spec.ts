@@ -494,4 +494,75 @@ describe('RideService', () => {
       );
     });
   });
+
+  describe('loadMyRides', () => {
+    it('carrega apenas caronas do driver_id logado e agrupa em openRides, completedRides e cancelledRides', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+
+      const rides: Ride[] = [
+        ride('open-future', {
+          driver_id: 'driver-female',
+          status: 'open',
+          departure_time: localTimestamp('2099-05-10', '09:00'),
+        }),
+        ride('open-past', {
+          driver_id: 'driver-female',
+          status: 'open',
+          departure_time: localTimestamp('2020-01-10', '09:00'),
+        }),
+        ride('completed-1', {
+          driver_id: 'driver-female',
+          status: 'completed',
+          departure_time: localTimestamp('2025-03-10', '09:00'),
+        }),
+        ride('cancelled-1', {
+          driver_id: 'driver-female',
+          status: 'cancelled',
+          departure_time: localTimestamp('2025-04-10', '09:00'),
+        }),
+        ride('other-driver-ride', {
+          driver_id: 'driver-male',
+          status: 'open',
+        }),
+      ];
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/users`)
+        .flush([driver('driver-female', 'female'), driver('driver-male', 'male')]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/vehicles`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+
+      const result = await loadPromise;
+
+      expect(result.map((r) => r.id)).toEqual([
+        'open-future',
+        'open-past',
+        'completed-1',
+        'cancelled-1',
+      ]);
+      expect(service.myRides().map((r) => r.id)).toEqual([
+        'open-future',
+        'open-past',
+        'completed-1',
+        'cancelled-1',
+      ]);
+      expect(service.openRides().map((r) => r.id)).toEqual(['open-future', 'open-past']);
+      expect(service.completedRides().map((r) => r.id)).toEqual(['completed-1']);
+      expect(service.cancelledRides().map((r) => r.id)).toEqual(['cancelled-1']);
+    });
+
+    it('retorna lista vazia quando não há usuário autenticado', async () => {
+      currentUserSignal.set(null);
+
+      const result = await service.loadMyRides();
+
+      expect(result).toEqual([]);
+      expect(service.myRides()).toEqual([]);
+      httpTesting.expectNone(`${environment.apiUrl}/rides`);
+    });
+  });
 });
