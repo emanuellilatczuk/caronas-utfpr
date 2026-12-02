@@ -82,6 +82,51 @@ describe('RideService', () => {
 
   afterEach(() => httpTesting.verify());
 
+  describe('createRide', () => {
+    const input: CreateRideInput = {
+      vehicle_id: 'vehicle-1',
+      origin: '  UTFPR Centro ',
+      destination: 'Jardim das Flores',
+      meeting_point: 'Entrada principal',
+      departure_time: '2099-05-10T09:00',
+      total_seats: 3,
+      women_only: false,
+    };
+
+    it('deve criar carona aberta com vagas restantes iguais às totais e motorista da sessão', async () => {
+      const promise = service.createRide(input);
+
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      expect(req.request.method).toBe('POST');
+      const body = req.request.body;
+      expect(body).toMatchObject({
+        driver_id: 'driver-female',
+        vehicle_id: 'vehicle-1',
+        origin: 'UTFPR Centro',
+        destination: 'Jardim das Flores',
+        meeting_point: 'Entrada principal',
+        total_seats: 3,
+        available_seats: 3,
+        women_only: false,
+        status: 'open',
+      });
+      expect(body.departure_time).toBe(new Date('2099-05-10T09:00').toISOString());
+      expect(typeof body.created_at).toBe('string');
+
+      req.flush({ ...body, id: 'ride-new' });
+      await expect(promise).resolves.toMatchObject({ id: 'ride-new', status: 'open' });
+    });
+
+    it('não deve enviar nenhum atributo de preço, tarifa ou pagamento (RN21)', async () => {
+      const promise = service.createRide(input);
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides`);
+      const keys = Object.keys(req.request.body).join(' ');
+      expect(keys).not.toMatch(/price|fare|payment|valor|tarifa|pagamento/i);
+      req.flush({ ...req.request.body, id: 'ride-new' });
+      await promise;
+    });
+  });
+
   async function search(
     criteria: RideSearchCriteria,
     rides: Ride[],
