@@ -101,7 +101,7 @@
 
 ---
 
-### US03 — Publicação e Gerenciamento de Ofertas de Carona · `Must Have` · `M` · Status: `Ready`
+### US03 — Publicação e Gerenciamento de Ofertas de Carona · `Must Have` · `M` · Status: `Done`
 
 **Como** Motorista autenticado,  
 **eu quero** criar, listar, gerenciar solicitações e cancelar ofertas de carona informando origem, destino, pontos de encontro, data, horário, vagas disponíveis e a opção do Modo Elas por Elas,  

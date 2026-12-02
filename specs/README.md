@@ -5,3 +5,4 @@
 | #1 | [Cadastro e Autenticação](1-cadastro-autenticacao/spec.md) | Implementada | US01 completa com TDD e design tokens |
 | #23 | [Autenticação Real com Supabase](23-autenticacao-supabase/spec.md) | Implementada | US08 completa com TDD, guards assíncronos e interceptors JWT/401 |
 | #2 | [Gerenciamento de Veículos do Motorista](2-gerenciamento-veiculos/spec.md) | Implementada | US02 completa com TDD, normalização/validação de placa e bloqueio por caronas ativas |
+| #9 | [Publicação e Gerenciamento de Ofertas de Carona](9-publicacao-gerenciamento-caronas/spec.md) | Implementada | US03 completa com TDD, validadores, Modo Elas por Elas, listagem por status, histórico e cancelamento com notificações |
