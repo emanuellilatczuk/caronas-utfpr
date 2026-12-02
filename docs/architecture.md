@@ -310,7 +310,7 @@ erDiagram
 | `auth` | `/login` | `guestGuard` | `AuthService` | US01 |
 | `auth` | `/register` | `guestGuard` | `AuthService` | US01 |
 | `rides` | `/home` (busca e feed de caronas) | `authGuard` | `RideService` | US03, US04 |
-| `rides` | `/rides/new` (ofertar carona) | `authGuard`, `driverGuard` | `RideService` | US03 |
+| `rides` | `/rides/new` (ofertar carona; aviso inline caso não tenha veículo — CA10) | `authGuard` | `RideService` | US03 |
 | `rides` | `/rides/:id` (detalhes da carona) | `authGuard` | `RideService`, `RideRequestService` | US04, US05 |
 | `rides` | `/rides` (aba Caronas: "Como passageiro" e "Como motorista", por status) | `authGuard` | `RideService`, `RideRequestService` | US03, US05 |
 | `rides` | `/history` (histórico de caronas concluídas e canceladas) | `authGuard` | `RideService` | US03, US07 |
