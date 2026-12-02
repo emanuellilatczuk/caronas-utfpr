@@ -60,6 +60,13 @@ export class RideService {
   readonly cancelledRides = computed(() =>
     this.myRides().filter((ride) => ride.status === 'cancelled'),
   );
+  readonly history = computed(() =>
+    this.myRides()
+      .filter((ride) => ride.status === 'completed' || ride.status === 'cancelled')
+      .sort(
+        (a, b) => new Date(b.departure_time).getTime() - new Date(a.departure_time).getTime(),
+      ),
+  );
 
   async loadMyRides(): Promise<Ride[]> {
     const user = this.authService.currentUser();

@@ -565,4 +565,61 @@ describe('RideService', () => {
       httpTesting.expectNone(`${environment.apiUrl}/rides`);
     });
   });
+
+  describe('history', () => {
+    it('filtra apenas caronas completed e cancelled do motorista logado, ordenadas da mais recente para a mais antiga (CA5)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+
+      const rides: Ride[] = [
+        ride('open-1', {
+          driver_id: 'driver-female',
+          status: 'open',
+          departure_time: localTimestamp('2099-05-10', '09:00'),
+        }),
+        ride('in-progress-1', {
+          driver_id: 'driver-female',
+          status: 'in_progress',
+          departure_time: localTimestamp('2025-05-01', '10:00'),
+        }),
+        ride('completed-old', {
+          driver_id: 'driver-female',
+          status: 'completed',
+          departure_time: localTimestamp('2025-01-10', '08:00'),
+        }),
+        ride('cancelled-newest', {
+          driver_id: 'driver-female',
+          status: 'cancelled',
+          departure_time: localTimestamp('2025-04-20', '18:00'),
+        }),
+        ride('completed-middle', {
+          driver_id: 'driver-female',
+          status: 'completed',
+          departure_time: localTimestamp('2025-03-15', '12:00'),
+        }),
+        ride('other-driver-completed', {
+          driver_id: 'driver-male',
+          status: 'completed',
+          departure_time: localTimestamp('2025-06-01', '12:00'),
+        }),
+      ];
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush(rides);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/users`)
+        .flush([driver('driver-female', 'female'), driver('driver-male', 'male')]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/vehicles`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+
+      await loadPromise;
+
+      expect(service.history().map((r) => r.id)).toEqual([
+        'cancelled-newest',
+        'completed-middle',
+        'completed-old',
+      ]);
+    });
+  });
 });

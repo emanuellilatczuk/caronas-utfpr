@@ -49,6 +49,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'history',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/rides/pages/ride-history/ride-history.component').then(
+        (m) => m.RideHistoryComponent
+      ),
+  },
+  {
       path: 'profile',
       canActivate: [authGuard],
       loadComponent: () =>

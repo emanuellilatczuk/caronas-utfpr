@@ -54,7 +54,7 @@
   - Teste primeiro: `my-rides.component.spec.ts` prova os grupos Abertas/Concluídas/Canceladas com os campos de cada status (incluindo aberta com data passada em Abertas) e o estado vazio com atalho para `/rides/new`. O teste do service prova que só vêm caronas do `driver_id` logado.
   - Arquivos previstos: `features/rides/pages/my-rides/*`, `ride.service.ts`, `app.routes.ts`, `db.json` (seed)
 
-- [ ] **Tarefa 8 — Exibir histórico de caronas**
+- [x] **Tarefa 8 — Exibir histórico de caronas**
   - Cobre: CA5
   - Teste primeiro: `ride-history.component.spec.ts` prova que só aparecem `completed`/`cancelled`, ordenadas da mais recente para a mais antiga.
   - Arquivos previstos: `features/rides/pages/ride-history/*`, `app.routes.ts`
