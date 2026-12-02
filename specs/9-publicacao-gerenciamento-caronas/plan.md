@@ -64,7 +64,7 @@
   - Teste primeiro: o service faz PATCH `status: 'cancelled'` e a carona sai de `openRides`. Um teste da busca da US04 prova que a carona cancelada não é retornada. Com erro de rede, o status na tela não muda e aparece a mensagem.
   - Arquivos previstos: `ride.service.ts`, `my-rides.component.*`
 
-- [ ] **Tarefa 10 — Cancelar carona com passageiros e notificar**
+- [x] **Tarefa 10 — Cancelar carona com passageiros e notificar**
   - Cobre: CA7
   - Teste primeiro: com 2 `ride_requests` `accepted`, o diálogo mostra "2 passageiros"; ao confirmar, sai o PATCH `cancelled` e 2 POSTs em `/notifications` (`ride_cancelled`); ao desistir, não sai nenhuma requisição. Falha porque `NotificationService` não existe.
   - Arquivos previstos: `core/services/notification.service.ts` (+ spec), `core/models/notification.model.ts`, `core/models/ride-request.model.ts`, `ride.service.ts`, `my-rides.component.*`, `db.json` (seed)

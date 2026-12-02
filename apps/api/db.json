@@ -129,5 +129,19 @@
       "created_at": "2026-11-11T12:00:00.000Z"
     }
   ],
+  "ride_requests": [
+    {
+      "id": "request-seed-1",
+      "ride_id": "ride-available",
+      "passenger_id": "driver-male",
+      "status": "accepted",
+      "meeting_point_requested": "Entrada principal",
+      "pin_code": "1234",
+      "expires_at": "2026-12-01T11:30:00.000Z",
+      "created_at": "2026-11-25T12:00:00.000Z",
+      "validated_at": null
+    }
+  ],
+  "notifications": [],
   "saved_routes": []
 }

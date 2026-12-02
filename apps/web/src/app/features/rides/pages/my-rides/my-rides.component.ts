@@ -18,6 +18,7 @@ export class MyRidesComponent implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   readonly ridePendingCancel = signal<Ride | null>(null);
+  readonly affectedPassengersCount = signal(0);
   readonly cancelling = signal(false);
   readonly cancelError = signal<string | null>(null);
 
@@ -40,9 +41,27 @@ export class MyRidesComponent implements OnInit {
     this.activeTab.set(tab);
   }
 
-  requestCancel(ride: Ride): void {
+  async requestCancel(ride: Ride): Promise<void> {
     this.cancelError.set(null);
-    this.ridePendingCancel.set(ride);
+    this.affectedPassengersCount.set(0);
+
+    try {
+      const count = await this.rideService.countAffectedPassengers(ride.id);
+      this.affectedPassengersCount.set(count);
+      this.ridePendingCancel.set(ride);
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (error instanceof Error && error.message) {
+        this.cancelError.set(error.message);
+      } else {
+        this.cancelError.set(
+          'Não foi possível verificar os passageiros afetados. Tente novamente.',
+        );
+      }
+    }
   }
 
   dismissCancel(): void {
@@ -51,6 +70,7 @@ export class MyRidesComponent implements OnInit {
     }
 
     this.cancelError.set(null);
+    this.affectedPassengersCount.set(0);
     this.ridePendingCancel.set(null);
   }
 
@@ -65,6 +85,7 @@ export class MyRidesComponent implements OnInit {
 
     try {
       await this.rideService.cancelRide(ride.id);
+      this.affectedPassengersCount.set(0);
       this.ridePendingCancel.set(null);
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {

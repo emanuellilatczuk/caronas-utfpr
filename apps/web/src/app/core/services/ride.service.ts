@@ -3,6 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { User } from '../models/user.model';
+import { RideRequest } from '../models/ride-request.model';
 import {
   Ride,
   RideDriver,
@@ -11,6 +12,7 @@ import {
   RideVehicle,
 } from '../models/ride.model';
 import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
 import { VehicleService } from './vehicle.service';
 
 export interface CreateRideInput {
@@ -33,6 +35,8 @@ export class SessionExpiredError extends Error {
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
 const PUBLISH_ERROR_MESSAGE = 'Não foi possível publicar a carona. Tente novamente.';
 const CANCEL_ERROR_MESSAGE = 'Não foi possível cancelar a carona. Tente novamente.';
+const COUNT_AFFECTED_PASSENGERS_ERROR_MESSAGE =
+  'Não foi possível verificar os passageiros afetados. Tente novamente.';
 const FUTURE_DEPARTURE_MESSAGE = 'A data e o horário da carona devem ser futuros';
 const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no máximo 6';
 const SEATS_EXCEED_VEHICLE_MESSAGE =
@@ -48,6 +52,7 @@ const WOMEN_ONLY_RESTRICTED_MESSAGE =
 export class RideService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
   private readonly vehicleService = inject(VehicleService);
   private readonly apiUrl = environment.apiUrl;
 
@@ -138,11 +143,24 @@ export class RideService {
     }
   }
 
+  async countAffectedPassengers(rideId: string): Promise<number> {
+    try {
+      const passengerIds = await this.getAcceptedPassengerIds(rideId);
+      return passengerIds.length;
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, COUNT_AFFECTED_PASSENGERS_ERROR_MESSAGE);
+    }
+  }
+
   async cancelRide(rideId: string): Promise<Ride> {
     try {
+      const passengerIds = await this.getAcceptedPassengerIds(rideId);
       const updated = await firstValueFrom(
         this.http.patch<Ride>(`${this.apiUrl}/rides/${rideId}`, { status: 'cancelled' }),
       );
+      if (passengerIds.length > 0) {
+        await this.notificationService.notifyRideCancelled(updated, passengerIds);
+      }
       this.myRidesSignal.update((rides) =>
         rides.map((ride) =>
           ride.id === rideId ? { ...ride, ...updated, status: 'cancelled' } : ride,
@@ -152,6 +170,22 @@ export class RideService {
     } catch (error: unknown) {
       throw mapRideHttpError(error, CANCEL_ERROR_MESSAGE);
     }
+  }
+
+  private async getAcceptedPassengerIds(rideId: string): Promise<string[]> {
+    // TODO #4: ride_requests accepted existem apenas como seed/teste até a US05 (#4).
+    const requests = await firstValueFrom(
+      this.http.get<RideRequest[]>(`${this.apiUrl}/ride_requests`, {
+        params: { ride_id: rideId, status: 'accepted' },
+      }),
+    );
+    return Array.from(
+      new Set(
+        requests
+          .filter((request) => request.ride_id === rideId && request.status === 'accepted')
+          .map((request) => request.passenger_id),
+      ),
+    );
   }
 
   async getRides(): Promise<Ride[]> {

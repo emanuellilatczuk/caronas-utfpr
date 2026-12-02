@@ -98,6 +98,16 @@
         </section>
       } @else {
         <div class="space-y-6">
+          @if (cancelError() && !ridePendingCancel()) {
+            <div
+              role="alert"
+              data-testid="request-cancel-error"
+              class="rounded-2xl bg-superficie p-4 shadow-sm"
+            >
+              <p class="font-body text-xs font-medium text-perigo">{{ cancelError() }}</p>
+            </div>
+          }
+
           <section data-testid="group-open" class="space-y-3" aria-labelledby="heading-open">
             <h2
               id="heading-open"
@@ -275,6 +285,20 @@
           Tem certeza que deseja cancelar a carona
           <span class="font-semibold text-texto">{{ ride.origin }} → {{ ride.destination }}</span>?
         </p>
+
+        @if (affectedPassengersCount() > 0) {
+          <p
+            data-testid="affected-passengers-warning"
+            class="rounded-xl bg-fundo px-3.5 py-2.5 font-body text-xs font-medium text-perigo"
+          >
+            @if (affectedPassengersCount() === 1) {
+              1 passageiro será afetado e notificado do cancelamento.
+            } @else {
+              {{ affectedPassengersCount() }} passageiros serão afetados e notificados do
+              cancelamento.
+            }
+          </p>
+        }
 
         @if (cancelError()) {
           <p

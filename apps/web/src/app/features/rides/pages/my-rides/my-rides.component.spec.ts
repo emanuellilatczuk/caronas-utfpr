@@ -4,7 +4,7 @@ import { provideRouter, RouterLink } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { Ride } from '../../../../core/models/ride.model';
-import { RideService } from '../../../../core/services/ride.service';
+import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { MyRidesComponent } from './my-rides.component';
 
 describe('MyRidesComponent', () => {
@@ -14,6 +14,7 @@ describe('MyRidesComponent', () => {
   let completedRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let cancelledRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let loadMyRidesMock: ReturnType<typeof vi.fn>;
+  let countAffectedPassengersMock: ReturnType<typeof vi.fn>;
   let cancelRideMock: ReturnType<typeof vi.fn>;
 
   const makeRide = (id: string, overrides: Partial<Ride> = {}): Ride => ({
@@ -43,6 +44,7 @@ describe('MyRidesComponent', () => {
     completedRidesSignal = signal<Ride[]>([]);
     cancelledRidesSignal = signal<Ride[]>([]);
     loadMyRidesMock = vi.fn().mockResolvedValue([]);
+    countAffectedPassengersMock = vi.fn().mockResolvedValue(0);
     cancelRideMock = vi.fn().mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
@@ -57,6 +59,7 @@ describe('MyRidesComponent', () => {
             completedRides: completedRidesSignal.asReadonly(),
             cancelledRides: cancelledRidesSignal.asReadonly(),
             loadMyRides: loadMyRidesMock,
+            countAffectedPassengers: countAffectedPassengersMock,
             cancelRide: cancelRideMock,
           },
         },
@@ -214,6 +217,7 @@ describe('MyRidesComponent', () => {
       '[data-testid="cancel-ride-btn"]',
     ) as HTMLButtonElement;
     cancelBtn.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const confirmBtn = fixture.nativeElement.querySelector(
@@ -247,6 +251,7 @@ describe('MyRidesComponent', () => {
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const dismissBtn = fixture.nativeElement.querySelector(
@@ -283,6 +288,7 @@ describe('MyRidesComponent', () => {
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const confirmBtn = fixture.nativeElement.querySelector(
@@ -318,5 +324,84 @@ describe('MyRidesComponent', () => {
         '[data-testid="group-cancelled"] [data-testid="ride-card-cancelled"]',
       ),
     ).toBeNull();
+  });
+
+  it('mostra quantos passageiros serão afetados no diálogo de cancelamento e não cancela se desistir (CA7)', async () => {
+    const openRide = makeRide('open-with-passengers', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+    countAffectedPassengersMock.mockResolvedValue(2);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(countAffectedPassengersMock).toHaveBeenCalledWith('open-with-passengers');
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog).toBeTruthy();
+    expect(dialog.textContent).toContain('2 passageiros');
+
+    // Ao desistir, não chama cancelRide
+    (
+      fixture.nativeElement.querySelector('[data-testid="dismiss-cancel-btn"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(cancelRideMock).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('exibe erro na tela e não abre diálogo com contagem falsa 0 quando countAffectedPassengers falha', async () => {
+    const openRide = makeRide('open-error-count', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+    countAffectedPassengersMock.mockRejectedValue(
+      new Error('Não foi possível verificar os passageiros afetados. Tente novamente.'),
+    );
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+    const errorAlert = fixture.nativeElement.querySelector(
+      '[data-testid="request-cancel-error"]',
+    ) as HTMLElement;
+    expect(errorAlert).toBeTruthy();
+    expect(errorAlert.textContent).toContain(
+      'Não foi possível verificar os passageiros afetados. Tente novamente.',
+    );
+  });
+
+  it('não abre diálogo nem exibe erro falso quando countAffectedPassengers falha com SessionExpiredError', async () => {
+    const openRide = makeRide('open-401-count', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+    countAffectedPassengersMock.mockRejectedValue(new SessionExpiredError());
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement
+    ).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="request-cancel-error"]')).toBeNull();
   });
 });
