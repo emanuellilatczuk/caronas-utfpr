@@ -1,6 +1,6 @@
 ---
 issue: 32
-status: rascunho   # rascunho | aprovada
+status: aprovada
 ---
 
 # US09 — Detalhe de Carona e Página Não Encontrada
