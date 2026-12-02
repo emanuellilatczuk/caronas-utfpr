@@ -59,7 +59,7 @@
   - Teste primeiro: `ride-history.component.spec.ts` prova que só aparecem `completed`/`cancelled`, ordenadas da mais recente para a mais antiga.
   - Arquivos previstos: `features/rides/pages/ride-history/*`, `app.routes.ts`
 
-- [ ] **Tarefa 9 — Cancelar carona sem reservas**
+- [x] **Tarefa 9 — Cancelar carona sem reservas**
   - Cobre: CA6, CA12 (cancelar)
   - Teste primeiro: o service faz PATCH `status: 'cancelled'` e a carona sai de `openRides`. Um teste da busca da US04 prova que a carona cancelada não é retornada. Com erro de rede, o status na tela não muda e aparece a mensagem.
   - Arquivos previstos: `ride.service.ts`, `my-rides.component.*`

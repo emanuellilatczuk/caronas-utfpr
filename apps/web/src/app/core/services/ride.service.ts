@@ -32,6 +32,7 @@ export class SessionExpiredError extends Error {
 
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
 const PUBLISH_ERROR_MESSAGE = 'Não foi possível publicar a carona. Tente novamente.';
+const CANCEL_ERROR_MESSAGE = 'Não foi possível cancelar a carona. Tente novamente.';
 const FUTURE_DEPARTURE_MESSAGE = 'A data e o horário da carona devem ser futuros';
 const SEATS_RANGE_MESSAGE = 'O número de vagas deve ser de no mínimo 1 e no máximo 6';
 const SEATS_EXCEED_VEHICLE_MESSAGE =
@@ -133,11 +134,23 @@ export class RideService {
     try {
       return await firstValueFrom(this.http.post<Ride>(`${this.apiUrl}/rides`, payload));
     } catch (error: unknown) {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
-        throw new SessionExpiredError({ cause: error });
-      }
+      throw mapRideHttpError(error, PUBLISH_ERROR_MESSAGE);
+    }
+  }
 
-      throw new Error(PUBLISH_ERROR_MESSAGE, { cause: error });
+  async cancelRide(rideId: string): Promise<Ride> {
+    try {
+      const updated = await firstValueFrom(
+        this.http.patch<Ride>(`${this.apiUrl}/rides/${rideId}`, { status: 'cancelled' }),
+      );
+      this.myRidesSignal.update((rides) =>
+        rides.map((ride) =>
+          ride.id === rideId ? { ...ride, ...updated, status: 'cancelled' } : ride,
+        ),
+      );
+      return updated;
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, CANCEL_ERROR_MESSAGE);
     }
   }
 
@@ -239,4 +252,12 @@ function getLocalTime(value: Date): string {
   const hours = String(value.getHours()).padStart(2, '0');
   const minutes = String(value.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+function mapRideHttpError(error: unknown, fallbackMessage: string): Error {
+  if (error instanceof HttpErrorResponse && error.status === 401) {
+    return new SessionExpiredError({ cause: error });
+  }
+
+  return new Error(fallbackMessage, { cause: error });
 }

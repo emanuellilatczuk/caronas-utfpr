@@ -14,6 +14,7 @@ describe('MyRidesComponent', () => {
   let completedRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let cancelledRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let loadMyRidesMock: ReturnType<typeof vi.fn>;
+  let cancelRideMock: ReturnType<typeof vi.fn>;
 
   const makeRide = (id: string, overrides: Partial<Ride> = {}): Ride => ({
     id,
@@ -42,6 +43,7 @@ describe('MyRidesComponent', () => {
     completedRidesSignal = signal<Ride[]>([]);
     cancelledRidesSignal = signal<Ride[]>([]);
     loadMyRidesMock = vi.fn().mockResolvedValue([]);
+    cancelRideMock = vi.fn().mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
       imports: [MyRidesComponent],
@@ -55,6 +57,7 @@ describe('MyRidesComponent', () => {
             completedRides: completedRidesSignal.asReadonly(),
             cancelledRides: cancelledRidesSignal.asReadonly(),
             loadMyRides: loadMyRidesMock,
+            cancelRide: cancelRideMock,
           },
         },
       ],
@@ -187,5 +190,133 @@ describe('MyRidesComponent', () => {
       '[data-testid="passenger-placeholder"]',
     ) as HTMLElement;
     expect(passengerPlaceholder).toBeTruthy();
+  });
+
+  it('cancela carona aberta ao acionar Cancelar Carona e confirmar no diálogo (CA6)', async () => {
+    const openRide = makeRide('open-1', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+    cancelledRidesSignal.set([]);
+
+    cancelRideMock.mockImplementation(async () => {
+      const cancelledRide = { ...openRide, status: 'cancelled' as const };
+      myRidesSignal.set([cancelledRide]);
+      openRidesSignal.set([]);
+      cancelledRidesSignal.set([cancelledRide]);
+      return cancelledRide;
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const cancelBtn = fixture.nativeElement.querySelector(
+      '[data-testid="cancel-ride-btn"]',
+    ) as HTMLButtonElement;
+    cancelBtn.click();
+    fixture.detectChanges();
+
+    const confirmBtn = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-cancel-btn"]',
+    ) as HTMLButtonElement;
+    expect(confirmBtn).toBeTruthy();
+
+    confirmBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(cancelRideMock).toHaveBeenCalledWith('open-1');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="group-open"] [data-testid="ride-card-open"]'),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="group-cancelled"] [data-testid="ride-card-cancelled"]',
+      ).length,
+    ).toBe(1);
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-cancel-btn"]')).toBeNull();
+  });
+
+  it('não cancela quando o motorista desiste no diálogo de confirmação', async () => {
+    const openRide = makeRide('open-1', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const dismissBtn = fixture.nativeElement.querySelector(
+      '[data-testid="dismiss-cancel-btn"]',
+    ) as HTMLButtonElement;
+    expect(dismissBtn).toBeTruthy();
+    dismissBtn.click();
+    fixture.detectChanges();
+
+    expect(cancelRideMock).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-testid="confirm-cancel-btn"]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="group-open"] [data-testid="ride-card-open"]',
+      ).length,
+    ).toBe(1);
+  });
+
+  it('mantém o status, exibe mensagem de erro e evita envio duplo quando cancelRide falha (CA12)', async () => {
+    const openRide = makeRide('open-1', { status: 'open' });
+    myRidesSignal.set([openRide]);
+    openRidesSignal.set([openRide]);
+
+    let rejectCancel!: (reason?: unknown) => void;
+    cancelRideMock.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectCancel = reject;
+        }),
+    );
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-testid="cancel-ride-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const confirmBtn = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-cancel-btn"]',
+    ) as HTMLButtonElement;
+    confirmBtn.click();
+    fixture.detectChanges();
+
+    // Durante requisição pendente: botão desabilitado e segundo clique não dispara nova chamada
+    expect(confirmBtn.disabled).toBe(true);
+    confirmBtn.click();
+    expect(cancelRideMock).toHaveBeenCalledTimes(1);
+
+    rejectCancel(new Error('Não foi possível cancelar a carona. Tente novamente.'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const errorAlert = fixture.nativeElement.querySelector(
+      '[data-testid="cancel-error"]',
+    ) as HTMLElement;
+    expect(errorAlert).toBeTruthy();
+    expect(errorAlert.textContent).toContain(
+      'Não foi possível cancelar a carona. Tente novamente.',
+    );
+    expect(confirmBtn.disabled).toBe(false);
+    expect(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="group-open"] [data-testid="ride-card-open"]',
+      ).length,
+    ).toBe(1);
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="group-cancelled"] [data-testid="ride-card-cancelled"]',
+      ),
+    ).toBeNull();
   });
 });

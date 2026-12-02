@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { RideService } from '../../../../core/services/ride.service';
+import { Ride } from '../../../../core/models/ride.model';
+import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 
 type RidesTab = 'driver' | 'passenger';
 
@@ -16,6 +17,9 @@ export class MyRidesComponent implements OnInit {
   readonly activeTab = signal<RidesTab>('driver');
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
+  readonly ridePendingCancel = signal<Ride | null>(null);
+  readonly cancelling = signal(false);
+  readonly cancelError = signal<string | null>(null);
 
   readonly myRides = this.rideService.myRides;
   readonly openRides = this.rideService.openRides;
@@ -34,5 +38,46 @@ export class MyRidesComponent implements OnInit {
 
   selectTab(tab: RidesTab): void {
     this.activeTab.set(tab);
+  }
+
+  requestCancel(ride: Ride): void {
+    this.cancelError.set(null);
+    this.ridePendingCancel.set(ride);
+  }
+
+  dismissCancel(): void {
+    if (this.cancelling()) {
+      return;
+    }
+
+    this.cancelError.set(null);
+    this.ridePendingCancel.set(null);
+  }
+
+  async confirmCancel(): Promise<void> {
+    const ride = this.ridePendingCancel();
+    if (!ride || this.cancelling()) {
+      return;
+    }
+
+    this.cancelError.set(null);
+    this.cancelling.set(true);
+
+    try {
+      await this.rideService.cancelRide(ride.id);
+      this.ridePendingCancel.set(null);
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (error instanceof Error && error.message) {
+        this.cancelError.set(error.message);
+      } else {
+        this.cancelError.set('Não foi possível cancelar a carona. Tente novamente.');
+      }
+    } finally {
+      this.cancelling.set(false);
+    }
   }
 }

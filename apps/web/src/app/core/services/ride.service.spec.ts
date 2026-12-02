@@ -622,4 +622,100 @@ describe('RideService', () => {
       ]);
     });
   });
+
+  describe('cancelRide', () => {
+    it('faz PATCH com status cancelled, remove a carona de openRides e a move para cancelledRides (CA6)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const openRide = ride('ride-to-cancel', {
+        driver_id: 'driver-female',
+        status: 'open',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/users`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/vehicles`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      await loadPromise;
+
+      expect(service.openRides().map((r) => r.id)).toEqual(['ride-to-cancel']);
+      expect(service.cancelledRides()).toEqual([]);
+
+      const cancelPromise = service.cancelRide('ride-to-cancel');
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-to-cancel`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ status: 'cancelled' });
+
+      const updatedRide: Ride = { ...openRide, status: 'cancelled' };
+      req.flush(updatedRide);
+
+      const result = await cancelPromise;
+      expect(result.status).toBe('cancelled');
+      expect(service.openRides()).toEqual([]);
+      expect(service.cancelledRides().map((r) => r.id)).toEqual(['ride-to-cancel']);
+
+      // Prova que a busca da US04 não retorna a carona cancelada
+      const searchResults = await search(criteria(), [updatedRide]);
+      expect(searchResults).toEqual([]);
+    });
+
+    it('mantém openRides e cancelledRides inalterados e lança erro amigável em falha de rede/servidor (CA12)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const openRide = ride('ride-fail-cancel', {
+        driver_id: 'driver-female',
+        status: 'open',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/users`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/vehicles`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      await loadPromise;
+
+      const cancelPromise = service.cancelRide('ride-fail-cancel');
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-fail-cancel`);
+      req.flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
+
+      await expect(cancelPromise).rejects.toThrow(
+        'Não foi possível cancelar a carona. Tente novamente.',
+      );
+      expect(service.openRides().map((r) => r.id)).toEqual(['ride-fail-cancel']);
+      expect(service.cancelledRides()).toEqual([]);
+    });
+
+    it('traduz erro HTTP 401 ao cancelar para SessionExpiredError sem alterar o estado (CA13)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const openRide = ride('ride-401-cancel', {
+        driver_id: 'driver-female',
+        status: 'open',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${environment.apiUrl}/rides`).flush([openRide]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/users`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${environment.apiUrl}/vehicles`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${environment.apiUrl}/reviews`).flush([]);
+      await loadPromise;
+
+      const cancelPromise = service.cancelRide('ride-401-cancel');
+      const req = httpTesting.expectOne(`${environment.apiUrl}/rides/ride-401-cancel`);
+      req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(cancelPromise).rejects.toThrow(SessionExpiredError);
+      expect(service.openRides().map((r) => r.id)).toEqual(['ride-401-cancel']);
+    });
+  });
 });
