@@ -1,19 +1,24 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Ride } from '../../../../core/models/ride.model';
+import { AuthService } from '../../../../core/services/auth.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
+import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
 
 type RidesTab = 'driver' | 'passenger';
 
 @Component({
   selector: 'app-my-rides',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, BottomNavbarComponent],
   templateUrl: './my-rides.component.html',
 })
 export class MyRidesComponent implements OnInit {
+  private readonly authService = inject(AuthService);
   private readonly rideService = inject(RideService);
+  private readonly router = inject(Router);
 
+  readonly currentUser = this.authService.currentUser;
   readonly activeTab = signal<RidesTab>('driver');
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
@@ -35,6 +40,11 @@ export class MyRidesComponent implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async logout(): Promise<void> {
+    await this.authService.logout();
+    await this.router.navigateByUrl('/login');
   }
 
   selectTab(tab: RidesTab): void {

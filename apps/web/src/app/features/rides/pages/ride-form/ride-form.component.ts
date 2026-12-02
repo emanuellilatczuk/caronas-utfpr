@@ -10,10 +10,11 @@ import {
   seatsWithinVehicle,
   trimmedLength,
 } from '../../../../core/validators/ride.validators';
+import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
 
 @Component({
   selector: 'app-ride-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, BottomNavbarComponent],
   templateUrl: './ride-form.component.html',
 })
 export class RideFormComponent implements OnInit {
@@ -23,6 +24,7 @@ export class RideFormComponent implements OnInit {
   private readonly vehicleService = inject(VehicleService);
   private readonly router = inject(Router);
 
+  readonly currentUser = this.authService.currentUser;
   readonly vehicles = this.vehicleService.vehicles;
   readonly canUseWomenOnly = computed(() => this.authService.currentUser()?.gender === 'female');
   readonly loadingVehicles = signal(true);
@@ -33,7 +35,7 @@ export class RideFormComponent implements OnInit {
     {
       origin: ['', [Validators.required, trimmedLength(3, 120)]],
       destination: ['', [Validators.required, trimmedLength(3, 120)]],
-      meeting_point: ['', [Validators.required, trimmedLength(3, 120)]],
+      meeting_point: [''],
       departure_time: ['', [Validators.required, futureDateTime()]],
       total_seats: this.fb.control<number | null>(null, [Validators.required, seatsRange(1, 6)]),
       vehicle_id: ['', [Validators.required]],
@@ -48,6 +50,11 @@ export class RideFormComponent implements OnInit {
     } finally {
       this.loadingVehicles.set(false);
     }
+  }
+
+  async logout(): Promise<void> {
+    await this.authService.logout();
+    await this.router.navigateByUrl('/login');
   }
 
   async onSubmit(): Promise<void> {

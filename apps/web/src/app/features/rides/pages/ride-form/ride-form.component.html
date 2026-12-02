@@ -1,29 +1,36 @@
-<div class="min-h-screen bg-fundo px-4 py-6 pb-24 sm:px-6">
-  <main class="mx-auto max-w-2xl space-y-6">
-    <div class="flex items-center gap-3.5">
-      <a
-        routerLink="/home"
-        aria-label="Voltar para o início"
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-texto shadow-sm transition-colors hover:bg-primaria hover:text-texto-inverso focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
-      >
-        <svg
-          aria-hidden="true"
-          class="h-5 w-5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-        >
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-      </a>
+<div class="min-h-screen bg-fundo pb-24">
+  <header class="rounded-b-[2.5rem] bg-primaria pb-44 pt-5 text-texto-inverso">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8">
+      <img
+        src="/assets/logo.png"
+        alt="PassAí"
+        width="187"
+        height="47"
+        class="block h-auto w-36 object-contain sm:w-40"
+      />
 
-      <h1 class="font-display text-xl font-bold tracking-tight text-texto sm:text-2xl">
-        Oferecer Carona
-      </h1>
+      <button
+        type="button"
+        data-testid="logout-btn"
+        (click)="logout()"
+        class="rounded-xl px-5 py-2.5 font-body text-base font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-texto-inverso focus-visible:ring-offset-2 focus-visible:ring-offset-primaria sm:text-lg"
+      >
+        Sair
+      </button>
     </div>
 
+    <div class="mx-auto mt-8 max-w-2xl px-4 sm:px-6">
+      <h1 class="font-display text-2xl font-bold tracking-tight sm:text-[26px]">
+        @if (currentUser()?.name) {
+          Olá, {{ currentUser()?.name }}!
+        } @else {
+          Oferecer Carona
+        }
+      </h1>
+    </div>
+  </header>
+
+  <main class="mx-auto -mt-36 max-w-2xl space-y-6 px-4 sm:px-6">
     <section
       class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
       aria-labelledby="ride-form-title"
@@ -31,30 +38,29 @@
       <div class="mb-5">
         <h2
           id="ride-form-title"
-          class="font-display text-2xl font-bold tracking-tight text-texto sm:text-[26px]"
+          class="font-heading text-[16px] font-bold text-texto"
         >
-          Publicar Carona
+          Oferecer Carona
         </h2>
-        <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
-          Carona solidária e gratuita para a comunidade acadêmica da UTFPR.
-        </p>
       </div>
 
       @if (loadingVehicles()) {
-        <p class="py-6 text-center font-body text-sm text-texto-suave">Carregando veículos...</p>
+        <p class="py-6 text-center font-body text-[13px] text-texto-suave">
+          Carregando veículos...
+        </p>
       } @else if (vehicles().length === 0) {
         <div
           data-testid="no-vehicles-notice"
           role="status"
           class="space-y-4 rounded-2xl bg-fundo p-5 text-center"
         >
-          <p class="font-body text-sm font-medium text-texto">
-            Você ainda não possui nenhum veículo cadastrado. Para publicar uma carona, cadastre um
+          <p class="font-body text-[13px] font-medium text-texto">
+            Você ainda não possui nenhum veículo cadastrado. Para publicar e oferecer uma carona, cadastre um
             veículo primeiro.
           </p>
           <a
             routerLink="/profile/vehicles"
-            class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-body text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover"
+            class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover"
           >
             Cadastrar veículo
           </a>
@@ -67,274 +73,340 @@
           class="space-y-4"
           novalidate
         >
-        <div>
-          <label
-            for="origin"
-            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
-          >
-            Origem
-          </label>
-          <input
-            id="origin"
-            data-testid="origin"
-            type="text"
-            formControlName="origin"
-            placeholder="Ex.: UTFPR Campus"
-            [attr.aria-invalid]="form.controls.origin.touched && form.controls.origin.invalid"
-            [class.ring-2]="form.controls.origin.touched && form.controls.origin.invalid"
-            [class.ring-perigo]="form.controls.origin.touched && form.controls.origin.invalid"
-            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
-          />
-          @if (form.controls.origin.touched && form.controls.origin.hasError('required')) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">Informe a origem</p>
-          } @else if (
-            form.controls.origin.touched && form.controls.origin.hasError('trimmedLength')
-          ) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-              A origem deve ter entre 3 e 120 caracteres
-            </p>
-          }
-        </div>
-
-        <div>
-          <label
-            for="destination"
-            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
-          >
-            Destino
-          </label>
-          <input
-            id="destination"
-            data-testid="destination"
-            type="text"
-            formControlName="destination"
-            placeholder="Ex.: Terminal Central"
-            [attr.aria-invalid]="
-              form.controls.destination.touched && form.controls.destination.invalid
-            "
-            [class.ring-2]="form.controls.destination.touched && form.controls.destination.invalid"
-            [class.ring-perigo]="
-              form.controls.destination.touched && form.controls.destination.invalid
-            "
-            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
-          />
-          @if (form.controls.destination.touched && form.controls.destination.hasError('required')) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">Informe o destino</p>
-          } @else if (
-            form.controls.destination.touched && form.controls.destination.hasError('trimmedLength')
-          ) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-              O destino deve ter entre 3 e 120 caracteres
-            </p>
-          }
-        </div>
-
-        <div>
-          <label
-            for="meeting_point"
-            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
-          >
-            Ponto de encontro
-          </label>
-          <input
-            id="meeting_point"
-            data-testid="meeting-point"
-            type="text"
-            formControlName="meeting_point"
-            placeholder="Ex.: Portaria Principal"
-            [attr.aria-invalid]="
-              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
-            "
-            [class.ring-2]="
-              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
-            "
-            [class.ring-perigo]="
-              form.controls.meeting_point.touched && form.controls.meeting_point.invalid
-            "
-            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
-          />
-          @if (
-            form.controls.meeting_point.touched && form.controls.meeting_point.hasError('required')
-          ) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-              Informe o ponto de encontro
-            </p>
-          } @else if (
-            form.controls.meeting_point.touched &&
-            form.controls.meeting_point.hasError('trimmedLength')
-          ) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-              O ponto de encontro deve ter entre 3 e 120 caracteres
-            </p>
-          }
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
-              for="departure_time"
+              for="origin"
               class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
             >
-              Data e horário
+              Origem
             </label>
-            <input
-              id="departure_time"
-              data-testid="departure-time"
-              type="datetime-local"
-              formControlName="departure_time"
-              [attr.aria-invalid]="
-                form.controls.departure_time.touched && form.controls.departure_time.invalid
-              "
-              [class.ring-2]="
-                form.controls.departure_time.touched && form.controls.departure_time.invalid
-              "
-              [class.ring-perigo]="
-                form.controls.departure_time.touched && form.controls.departure_time.invalid
-              "
-              class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
-            />
-            @if (
-              form.controls.departure_time.touched &&
-              form.controls.departure_time.hasError('required')
-            ) {
-              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-                Informe a data e o horário da carona
-              </p>
-            } @else if (
-              form.controls.departure_time.touched &&
-              form.controls.departure_time.hasError('pastDateTime')
-            ) {
-              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-                A data e o horário da carona devem ser futuros
-              </p>
-            }
-          </div>
-
-          <div>
-            <label
-              for="total_seats"
-              class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
-            >
-              Vagas disponíveis
-            </label>
-            <input
-              id="total_seats"
-              data-testid="total-seats"
-              type="number"
-              min="1"
-              max="6"
-              formControlName="total_seats"
-              placeholder="1 a 6"
-              [attr.aria-invalid]="
-                form.controls.total_seats.touched &&
-                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
-              "
-              [class.ring-2]="
-                form.controls.total_seats.touched &&
-                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
-              "
-              [class.ring-perigo]="
-                form.controls.total_seats.touched &&
-                (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
-              "
-              class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
-            />
-            @if (
-              form.controls.total_seats.touched && form.controls.total_seats.hasError('required')
-            ) {
-              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-                Informe o número de vagas
-              </p>
-            } @else if (
-              form.controls.total_seats.touched &&
-              form.controls.total_seats.hasError('seatsOutOfRange')
-            ) {
-              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-                O número de vagas deve ser de no mínimo 1 e no máximo 6
-              </p>
-            } @else if (
-              (form.controls.total_seats.touched || form.controls.vehicle_id.touched) &&
-              form.hasError('seatsExceedVehicle')
-            ) {
-              <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-                O número de vagas não pode exceder os assentos do veículo selecionado
-              </p>
-            }
-          </div>
-        </div>
-
-        <div>
-          <label
-            for="vehicle_id"
-            class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
-          >
-            Veículo
-          </label>
-          <select
-            id="vehicle_id"
-            data-testid="vehicle-id"
-            formControlName="vehicle_id"
-            [attr.aria-invalid]="
-              form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
-            "
-            [class.ring-2]="form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid"
-            [class.ring-perigo]="
-              form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
-            "
-            class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
-          >
-            <option value="">Selecione um veículo</option>
-            @for (vehicle of vehicles(); track vehicle.id) {
-              <option [value]="vehicle.id">
-                {{ vehicle.brand_model }} ({{ vehicle.color }}) - {{ vehicle.seats }} assentos
-              </option>
-            }
-          </select>
-          @if (form.controls.vehicle_id.touched && form.controls.vehicle_id.hasError('required')) {
-            <p role="alert" class="mt-1 font-caption text-[11px] text-perigo">
-              Selecione um veículo cadastrado
-            </p>
-          }
-        </div>
-
-        @if (canUseWomenOnly()) {
-          <div class="rounded-xl bg-fundo p-3.5">
-            <label class="flex cursor-pointer items-start gap-3">
+            <div class="relative flex items-center">
+              <span class="pointer-events-none absolute left-3.5 text-texto-suave">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </span>
               <input
-                id="women_only"
-                data-testid="women-only"
-                type="checkbox"
-                formControlName="women_only"
-                class="mt-0.5 h-4 w-4 rounded border-desabilitado text-primaria focus:ring-2 focus:ring-primaria"
+                id="origin"
+                data-testid="origin"
+                type="text"
+                formControlName="origin"
+                placeholder="Ex.: UTFPR Campus"
+                [attr.aria-invalid]="form.controls.origin.touched && form.controls.origin.invalid"
+                [class.ring-2]="form.controls.origin.touched && form.controls.origin.invalid"
+                [class.ring-perigo]="form.controls.origin.touched && form.controls.origin.invalid"
+                class="w-full rounded-xl bg-fundo py-3 pl-10 pr-3.5 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
               />
-              <span class="space-y-0.5">
-                <span class="block font-body text-[13px] font-semibold text-texto">
+            </div>
+            @if (form.controls.origin.touched && form.controls.origin.hasError('required')) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">Informe a origem</p>
+            } @else if (
+              form.controls.origin.touched && form.controls.origin.hasError('trimmedLength')
+            ) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                A origem deve ter entre 3 e 120 caracteres
+              </p>
+            }
+          </div>
+
+          <div>
+            <label
+              for="destination"
+              class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+            >
+              Destino
+            </label>
+            <div class="relative flex items-center">
+              <span class="pointer-events-none absolute left-3.5 text-texto-suave">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                  <line x1="4" y1="22" x2="4" y2="15" />
+                </svg>
+              </span>
+              <input
+                id="destination"
+                data-testid="destination"
+                type="text"
+                formControlName="destination"
+                placeholder="Ex.: Terminal Central"
+                [attr.aria-invalid]="
+                  form.controls.destination.touched && form.controls.destination.invalid
+                "
+                [class.ring-2]="form.controls.destination.touched && form.controls.destination.invalid"
+                [class.ring-perigo]="
+                  form.controls.destination.touched && form.controls.destination.invalid
+                "
+                class="w-full rounded-xl bg-fundo py-3 pl-10 pr-3.5 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+              />
+            </div>
+            @if (form.controls.destination.touched && form.controls.destination.hasError('required')) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">Informe o destino</p>
+            } @else if (
+              form.controls.destination.touched && form.controls.destination.hasError('trimmedLength')
+            ) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                O destino deve ter entre 3 e 120 caracteres
+              </p>
+            }
+          </div>
+
+          <!-- Ponto de encontro -->
+        <!--
+          <div>
+            <label
+              for="meeting_point"
+              class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+            >
+              Ponto de encontro
+            </label>
+            <div class="relative flex items-center">
+              <span class="pointer-events-none absolute left-3.5 text-texto-suave">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </span>
+              <input
+                id="meeting_point"
+                data-testid="meeting-point"
+                type="text"
+                formControlName="meeting_point"
+                placeholder="Ex.: Portaria Principal"
+                [attr.aria-invalid]="
+                  form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+                "
+                [class.ring-2]="
+                  form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+                "
+                [class.ring-perigo]="
+                  form.controls.meeting_point.touched && form.controls.meeting_point.invalid
+                "
+                class="w-full rounded-xl bg-fundo py-3 pl-10 pr-3.5 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+              />
+            </div>
+            @if (
+              form.controls.meeting_point.touched && form.controls.meeting_point.hasError('required')
+            ) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                Informe o ponto de encontro
+              </p>
+            } @else if (
+              form.controls.meeting_point.touched &&
+              form.controls.meeting_point.hasError('trimmedLength')
+            ) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                O ponto de encontro deve ter entre 3 e 120 caracteres
+              </p>
+            }
+          </div>
+        -->
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                for="departure_time"
+                class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+              >
+                Data e horário
+              </label>
+              <input
+                id="departure_time"
+                data-testid="departure-time"
+                type="datetime-local"
+                formControlName="departure_time"
+                [attr.aria-invalid]="
+                  form.controls.departure_time.touched && form.controls.departure_time.invalid
+                "
+                [class.ring-2]="
+                  form.controls.departure_time.touched && form.controls.departure_time.invalid
+                "
+                [class.ring-perigo]="
+                  form.controls.departure_time.touched && form.controls.departure_time.invalid
+                "
+                class="w-full rounded-xl bg-fundo px-3.5 py-3 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
+              />
+              @if (
+                form.controls.departure_time.touched &&
+                form.controls.departure_time.hasError('required')
+              ) {
+                <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                  Informe a data e o horário da carona
+                </p>
+              } @else if (
+                form.controls.departure_time.touched &&
+                form.controls.departure_time.hasError('pastDateTime')
+              ) {
+                <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                  A data e o horário da carona devem ser futuros
+                </p>
+              }
+            </div>
+
+            <div>
+              <label
+                for="total_seats"
+                class="mb-1.5 block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+              >
+                Vagas disponíveis
+              </label>
+              <div class="relative flex items-center">
+                <span class="pointer-events-none absolute left-3.5 text-texto-suave">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </span>
+                <input
+                  id="total_seats"
+                  data-testid="total-seats"
+                  type="number"
+                  min="1"
+                  max="6"
+                  formControlName="total_seats"
+                  placeholder="1 a 6"
+                  [attr.aria-invalid]="
+                    form.controls.total_seats.touched &&
+                    (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+                  "
+                  [class.ring-2]="
+                    form.controls.total_seats.touched &&
+                    (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+                  "
+                  [class.ring-perigo]="
+                    form.controls.total_seats.touched &&
+                    (form.controls.total_seats.invalid || form.hasError('seatsExceedVehicle'))
+                  "
+                  class="w-full rounded-xl bg-fundo py-3 pl-10 pr-3.5 font-body text-[13px] font-medium text-texto placeholder:text-desabilitado focus:outline-none focus:ring-2 focus:ring-primaria"
+                />
+              </div>
+              @if (
+                form.controls.total_seats.touched && form.controls.total_seats.hasError('required')
+              ) {
+                <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                  Informe o número de vagas
+                </p>
+              } @else if (
+                form.controls.total_seats.touched &&
+                form.controls.total_seats.hasError('seatsOutOfRange')
+              ) {
+                <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                  O número de vagas deve ser de no mínimo 1 e no máximo 6
+                </p>
+              } @else if (
+                (form.controls.total_seats.touched || form.controls.vehicle_id.touched) &&
+                form.hasError('seatsExceedVehicle')
+              ) {
+                <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                  O número de vagas não pode exceder os assentos do veículo selecionado
+                </p>
+              }
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label
+                for="vehicle_id"
+                class="block font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+              >
+                Veículo
+              </label>
+              <span class="font-caption text-[11px] text-texto-suave">
+                {{ vehicles().length }} cadastrado(s)
+              </span>
+            </div>
+            <div class="relative flex items-center">
+              <span class="pointer-events-none absolute left-3.5 text-texto-suave">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                  <circle cx="7" cy="17" r="2" />
+                  <path d="M9 17h6" />
+                  <circle cx="17" cy="17" r="2" />
+                </svg>
+              </span>
+              <select
+                id="vehicle_id"
+                data-testid="vehicle-id"
+                formControlName="vehicle_id"
+                [attr.aria-invalid]="
+                  form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
+                "
+                [class.ring-2]="form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid"
+                [class.ring-perigo]="
+                  form.controls.vehicle_id.touched && form.controls.vehicle_id.invalid
+                "
+                class="w-full rounded-xl bg-fundo py-3 pl-10 pr-3.5 font-body text-[13px] font-medium text-texto focus:outline-none focus:ring-2 focus:ring-primaria"
+              >
+                <option value="">Selecione um veículo</option>
+                @for (vehicle of vehicles(); track vehicle.id) {
+                  <option [value]="vehicle.id">
+                    {{ vehicle.brand_model }} ({{ vehicle.color }}) - {{ vehicle.seats }} assentos
+                  </option>
+                }
+              </select>
+            </div>
+            @if (form.controls.vehicle_id.touched && form.controls.vehicle_id.hasError('required')) {
+              <p role="alert" class="mt-1.5 font-caption text-[11px] text-perigo">
+                Selecione um veículo cadastrado
+              </p>
+            }
+          </div>
+
+          @if (canUseWomenOnly()) {
+            <label
+              for="women_only"
+              class="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-fundo bg-superficie p-3.5 transition-colors hover:bg-fundo/40"
+            >
+              <div>
+                <span class="block font-body text-[13px] font-bold text-texto">
                   Modo Elas por Elas
                 </span>
-                <span class="block font-caption text-[11px] text-texto-suave">
+                <span class="mt-0.5 block font-caption text-[11px] text-texto-suave">
                   Carona visível e disponível apenas para passageiras.
                 </span>
-              </span>
+              </div>
+
+              <div class="relative inline-flex shrink-0 items-center">
+                <input
+                  id="women_only"
+                  data-testid="women-only"
+                  type="checkbox"
+                  formControlName="women_only"
+                  class="peer sr-only"
+                />
+                <div
+                  class="h-6 w-11 rounded-full bg-desabilitado/60 transition-colors after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-superficie after:shadow-sm after:transition-all after:content-[''] peer-checked:bg-primaria peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-primaria peer-focus-visible:ring-offset-2"
+                ></div>
+              </div>
             </label>
-          </div>
-        }
+          }
 
-        @if (submitError(); as message) {
-          <p data-testid="submit-error" role="alert" class="font-caption text-[11px] text-perigo">
-            {{ message }}
-          </p>
-        }
+          @if (submitError(); as message) {
+            <p data-testid="submit-error" role="alert" class="font-caption text-[11px] text-perigo">
+              {{ message }}
+            </p>
+          }
 
-        <button
-          type="submit"
-          data-testid="submit-ride"
-          [disabled]="form.invalid || submitting()"
-          class="w-full rounded-xl bg-primaria px-5 py-3 font-body text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:cursor-not-allowed disabled:bg-desabilitado"
-        >
-          Publicar
-        </button>
-      </form>
+          <button
+            type="submit"
+            data-testid="submit-ride"
+            [disabled]="form.invalid || submitting()"
+            class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-all hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+            <span>Oferecer Carona</span>
+          </button>
+        </form>
       }
     </section>
+
+    <app-bottom-navbar />
   </main>
 </div>

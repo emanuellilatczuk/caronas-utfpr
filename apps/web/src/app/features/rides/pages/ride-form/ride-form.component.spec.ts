@@ -60,7 +60,7 @@ describe('RideFormComponent', () => {
     vehicle_id: 'veh-1',
     origin: 'UTFPR Campus',
     destination: 'Terminal Central',
-    meeting_point: 'Portaria Principal',
+    meeting_point: '',
     departure_time: '2099-05-10T09:00:00.000Z',
     total_seats: 3,
     available_seats: 3,
@@ -117,7 +117,6 @@ describe('RideFormComponent', () => {
   it('envia o formulário válido para RideService.createRide e navega para /rides (CA1)', async () => {
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('total-seats', '3');
     setInputValue('vehicle-id', 'veh-1');
@@ -131,7 +130,7 @@ describe('RideFormComponent', () => {
     expect(createRideMock).toHaveBeenCalledWith({
       origin: 'UTFPR Campus',
       destination: 'Terminal Central',
-      meeting_point: 'Portaria Principal',
+      meeting_point: '',
       departure_time: '2099-05-10T09:00',
       total_seats: 3,
       vehicle_id: 'veh-1',
@@ -176,14 +175,7 @@ describe('RideFormComponent', () => {
   });
 
   it('exibe mensagem em português após blur em campos obrigatórios inválidos e mantém Publicar desabilitado (CA10, CA11)', () => {
-    for (const testId of [
-      'origin',
-      'destination',
-      'meeting-point',
-      'departure-time',
-      'total-seats',
-      'vehicle-id',
-    ]) {
+    for (const testId of ['origin', 'destination', 'departure-time', 'total-seats', 'vehicle-id']) {
       const el = fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
       el.dispatchEvent(new Event('blur'));
     }
@@ -192,7 +184,6 @@ describe('RideFormComponent', () => {
     const text = fixture.nativeElement.textContent ?? '';
     expect(text).toContain('Informe a origem');
     expect(text).toContain('Informe o destino');
-    expect(text).toContain('Informe o ponto de encontro');
     expect(text).toContain('Informe a data e o horário da carona');
     expect(text).toContain('Informe o número de vagas');
     expect(text).toContain('Selecione um veículo cadastrado');
@@ -203,22 +194,19 @@ describe('RideFormComponent', () => {
     expect(submitButton.disabled).toBe(true);
   });
 
-  it('exibe mensagens de comprimento para origem, destino e ponto de encontro com menos de 3 caracteres após trim (CA11)', () => {
+  it('exibe mensagens de comprimento para origem e destino com menos de 3 caracteres após trim (CA11)', () => {
     setInputValue('origin', '  ab  ');
     setInputValue('destination', '  xy  ');
-    setInputValue('meeting-point', '   ');
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent ?? '';
     expect(text).toContain('A origem deve ter entre 3 e 120 caracteres');
     expect(text).toContain('O destino deve ter entre 3 e 120 caracteres');
-    expect(text).toContain('O ponto de encontro deve ter entre 3 e 120 caracteres');
   });
 
   it('exibe erro para data e horário no passado e mantém Publicar desabilitado (CA8)', () => {
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2020-05-10T09:00');
     setInputValue('total-seats', '2');
     setInputValue('vehicle-id', 'veh-1');
@@ -236,7 +224,6 @@ describe('RideFormComponent', () => {
   it('exibe erro para vagas fora de 1–6 e mantém Publicar desabilitado (CA9)', () => {
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('vehicle-id', 'veh-1');
 
@@ -264,7 +251,6 @@ describe('RideFormComponent', () => {
 
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('vehicle-id', 'veh-1');
     setInputValue('total-seats', '3');
@@ -313,7 +299,6 @@ describe('RideFormComponent', () => {
 
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('total-seats', '3');
     setInputValue('vehicle-id', 'veh-1');
@@ -351,7 +336,6 @@ describe('RideFormComponent', () => {
 
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('total-seats', '3');
     setInputValue('vehicle-id', 'veh-1');
@@ -384,10 +368,6 @@ describe('RideFormComponent', () => {
         .value,
     ).toBe('Terminal Central');
     expect(
-      (fixture.nativeElement.querySelector('[data-testid="meeting-point"]') as HTMLInputElement)
-        .value,
-    ).toBe('Portaria Principal');
-    expect(
       (fixture.nativeElement.querySelector('[data-testid="departure-time"]') as HTMLInputElement)
         .value,
     ).toBe('2099-05-10T09:00');
@@ -412,7 +392,6 @@ describe('RideFormComponent', () => {
 
     setInputValue('origin', 'UTFPR Campus');
     setInputValue('destination', 'Terminal Central');
-    setInputValue('meeting-point', 'Portaria Principal');
     setInputValue('departure-time', '2099-05-10T09:00');
     setInputValue('total-seats', '3');
     setInputValue('vehicle-id', 'veh-1');
@@ -503,7 +482,6 @@ describe('RideFormComponent + errorInterceptor (CA13)', () => {
 
     setFieldValue(fixture, 'origin', 'UTFPR Campus');
     setFieldValue(fixture, 'destination', 'Terminal Central');
-    setFieldValue(fixture, 'meeting-point', 'Portaria Principal');
     setFieldValue(fixture, 'departure-time', '2099-05-10T09:00');
     setFieldValue(fixture, 'total-seats', '3');
     setFieldValue(fixture, 'vehicle-id', 'veh-1');

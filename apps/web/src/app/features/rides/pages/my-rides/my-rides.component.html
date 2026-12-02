@@ -1,273 +1,307 @@
-<div class="min-h-screen bg-fundo px-4 py-6 pb-24 sm:px-6">
-  <main class="mx-auto max-w-2xl space-y-6">
-    <header class="flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3.5">
-        <a
-          routerLink="/home"
-          aria-label="Voltar para o início"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-texto shadow-sm transition-colors hover:bg-primaria hover:text-texto-inverso focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
-        >
-          <svg
-            aria-hidden="true"
-            class="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-          >
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-        </a>
-
-        <h1 class="font-display text-xl font-bold tracking-tight text-texto sm:text-2xl">
-          Caronas
-        </h1>
-      </div>
-
-      <a
-        routerLink="/rides/new"
-        class="inline-flex items-center justify-center rounded-xl bg-primaria px-4 py-2 font-body text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover"
-      >
-        Publicar carona
-      </a>
-    </header>
-
-    <div role="tablist" aria-label="Tipo de participação" class="grid grid-cols-2 gap-2 rounded-2xl bg-superficie p-1.5 shadow-sm">
-      <button
-        type="button"
-        role="tab"
-        data-testid="tab-driver"
-        [attr.aria-selected]="activeTab() === 'driver'"
-        (click)="selectTab('driver')"
-        [class]="
-          activeTab() === 'driver'
-            ? 'rounded-xl bg-primaria px-4 py-2.5 font-body text-sm font-semibold text-texto-inverso transition-colors'
-            : 'rounded-xl px-4 py-2.5 font-body text-sm font-medium text-texto-suave transition-colors hover:text-texto'
-        "
-      >
-        Como motorista
-      </button>
+<div class="min-h-screen bg-fundo pb-24">
+  <header class="rounded-b-[2.5rem] bg-primaria pb-44 pt-5 text-texto-inverso">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-8">
+      <img
+        src="/assets/logo.png"
+        alt="PassAí"
+        width="187"
+        height="47"
+        class="block h-auto w-36 object-contain sm:w-40"
+      />
 
       <button
         type="button"
-        role="tab"
-        data-testid="tab-passenger"
-        [attr.aria-selected]="activeTab() === 'passenger'"
-        (click)="selectTab('passenger')"
-        [class]="
-          activeTab() === 'passenger'
-            ? 'rounded-xl bg-primaria px-4 py-2.5 font-body text-sm font-semibold text-texto-inverso transition-colors'
-            : 'rounded-xl px-4 py-2.5 font-body text-sm font-medium text-texto-suave transition-colors hover:text-texto'
-        "
+        data-testid="logout-btn"
+        (click)="logout()"
+        class="rounded-xl px-5 py-2.5 font-body text-base font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-texto-inverso focus-visible:ring-offset-2 focus-visible:ring-offset-primaria sm:text-lg"
       >
-        Como passageiro
+        Sair
       </button>
     </div>
 
-    @if (activeTab() === 'passenger') {
-      <section
-        data-testid="passenger-placeholder"
-        class="rounded-3xl bg-superficie p-6 text-center shadow-sm"
+    <div class="mx-auto mt-8 flex max-w-2xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
+      <h1 class="font-display text-2xl font-bold tracking-tight sm:text-[26px]">
+        @if (currentUser()?.name) {
+          Olá, {{ currentUser()?.name }}!
+        } @else {
+          Caronas
+        }
+      </h1>
+    </div>
+  </header>
+
+  <main class="mx-auto -mt-36 max-w-2xl space-y-6 px-4 sm:px-6">
+    <section class="rounded-3xl bg-superficie p-5 shadow-lg sm:p-7" aria-label="Minhas caronas">
+      <div
+        role="tablist"
+        aria-label="Tipo de participação"
+        class="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-fundo p-1.5"
       >
-        <p class="font-body text-sm text-texto-suave">
-          Suas solicitações e reservas como passageiro aparecerão aqui em breve.
-        </p>
-      </section>
-    } @else {
-      @if (loading()) {
-        <p class="py-8 text-center font-body text-sm text-texto-suave">Carregando caronas...</p>
-      } @else if (loadError()) {
-        <div role="alert" class="rounded-2xl bg-superficie p-5 text-center shadow-sm">
-          <p class="font-body text-sm font-medium text-perigo">{{ loadError() }}</p>
-        </div>
-      } @else if (myRides().length === 0) {
-        <section
-          data-testid="empty-my-rides"
-          class="space-y-4 rounded-3xl bg-superficie p-8 text-center shadow-sm"
+        <button
+          type="button"
+          role="tab"
+          data-testid="tab-driver"
+          [attr.aria-selected]="activeTab() === 'driver'"
+          (click)="selectTab('driver')"
+          [class]="
+            activeTab() === 'driver'
+              ? 'flex items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-[13px] font-semibold text-texto-inverso shadow-sm transition-colors'
+              : 'flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-button-primary text-[13px] font-semibold text-texto-suave transition-colors hover:text-texto'
+          "
         >
-          <p class="font-body text-sm font-medium text-texto">
-            Você ainda não publicou nenhuma carona.
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+            <circle cx="7" cy="17" r="2" />
+            <path d="M9 17h6" />
+            <circle cx="17" cy="17" r="2" />
+          </svg>
+          <span>Como motorista</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          data-testid="tab-passenger"
+          [attr.aria-selected]="activeTab() === 'passenger'"
+          (click)="selectTab('passenger')"
+          [class]="
+            activeTab() === 'passenger'
+              ? 'flex items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-[13px] font-semibold text-texto-inverso shadow-sm transition-colors'
+              : 'flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-button-primary text-[13px] font-semibold text-texto-suave transition-colors hover:text-texto'
+          "
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span>Como passageiro</span>
+        </button>
+      </div>
+
+      @if (activeTab() === 'passenger') {
+        <div
+          data-testid="passenger-placeholder"
+          class="rounded-2xl bg-fundo px-5 py-8 text-center"
+        >
+          <p class="font-body text-[13px] text-texto-suave">
+            Suas solicitações e reservas como passageiro aparecerão aqui em breve.
           </p>
-          <a
-            routerLink="/rides/new"
-            class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-body text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover"
-          >
-            Publicar carona
-          </a>
-        </section>
+        </div>
       } @else {
-        <div class="space-y-6">
-          @if (cancelError() && !ridePendingCancel()) {
-            <div
-              role="alert"
-              data-testid="request-cancel-error"
-              class="rounded-2xl bg-superficie p-4 shadow-sm"
+        @if (loading()) {
+          <p class="py-8 text-center font-body text-[13px] text-texto-suave">Carregando caronas...</p>
+        } @else if (loadError()) {
+          <div role="alert" class="rounded-2xl bg-fundo p-5 text-center">
+            <p class="font-body text-[13px] font-medium text-perigo">{{ loadError() }}</p>
+          </div>
+        } @else if (myRides().length === 0) {
+          <div
+            data-testid="empty-my-rides"
+            class="space-y-4 rounded-2xl bg-fundo px-5 py-8 text-center"
+          >
+            <p class="font-body text-[13px] font-medium text-texto">
+              Você ainda não publicou nenhuma carona.
+            </p>
+            <a
+              routerLink="/rides/new"
+              class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover"
             >
-              <p class="font-body text-xs font-medium text-perigo">{{ cancelError() }}</p>
-            </div>
-          }
+              Publicar carona
+            </a>
+          </div>
+        } @else {
+          <div class="space-y-6">
+            @if (cancelError() && !ridePendingCancel()) {
+              <div
+                role="alert"
+                data-testid="request-cancel-error"
+                class="rounded-2xl border border-perigo/20 bg-perigo/10 p-4"
+              >
+                <p class="font-caption text-[11px] font-medium text-perigo">{{ cancelError() }}</p>
+              </div>
+            }
 
-          <section data-testid="group-open" class="space-y-3" aria-labelledby="heading-open">
-            <h2
-              id="heading-open"
-              class="font-display text-base font-bold tracking-tight text-texto"
-            >
-              Abertas
-            </h2>
+            <section data-testid="group-open" class="space-y-3" aria-labelledby="heading-open">
+              <h2
+                id="heading-open"
+                class="font-heading text-[15px] font-bold text-texto"
+              >
+                Abertas
+              </h2>
 
-            @if (openRides().length === 0) {
-              <p class="rounded-2xl bg-superficie p-4 font-body text-sm text-texto-suave shadow-sm">
-                Nenhuma carona aberta no momento.
-              </p>
-            } @else {
-              @for (ride of openRides(); track ride.id) {
-                <article
-                  data-testid="ride-card-open"
-                  class="space-y-3 rounded-2xl bg-superficie p-5 shadow-sm"
-                >
-                  <div class="flex flex-wrap items-start justify-between gap-2">
+              @if (openRides().length === 0) {
+                <p class="rounded-2xl bg-fundo p-4 font-body text-[13px] text-texto-suave">
+                  Nenhuma carona aberta no momento.
+                </p>
+              } @else {
+                @for (ride of openRides(); track ride.id) {
+                  <article
+                    data-testid="ride-card-open"
+                    class="space-y-3.5 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-full bg-sucesso/15 px-3 py-1 font-caption text-[11px] font-semibold text-sucesso"
+                        >
+                          <span class="h-1.5 w-1.5 rounded-full bg-sucesso"></span>
+                          Aberta
+                        </span>
+                        @if (ride.women_only) {
+                          <span
+                            class="rounded-full bg-primaria px-3 py-1 font-caption text-[11px] font-semibold text-texto-inverso"
+                          >
+                            Elas por Elas
+                          </span>
+                        }
+                      </div>
+
+                      <span class="inline-flex items-center gap-1 font-caption text-[11px] font-semibold text-texto-suave">
+                        <svg class="h-3.5 w-3.5 text-primaria" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="9" />
+                          <polyline points="12 7 12 12 15 15" />
+                        </svg>
+                        {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                      </span>
+                    </div>
+
                     <div>
-                      <p class="font-display text-base font-bold text-texto">
+                      <p class="font-subhead text-[15px] font-bold text-texto">
                         {{ ride.origin }} → {{ ride.destination }}
                       </p>
-                      <p class="mt-0.5 font-caption text-xs text-texto-suave">
+                    </div>
+
+                    <dl class="grid grid-cols-1 gap-2.5 rounded-xl bg-fundo px-3.5 py-3 font-body text-[12px] text-texto-suave sm:grid-cols-3">
+                    <!--
+                      <div>
+                        <dt class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+                          Ponto de encontro
+                        </dt>
+                        <dd class="mt-0.5 font-medium text-texto">{{ ride.meeting_point }}</dd>
+                      </div>
+                    -->
+                      <div>
+                        <dt class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+                          Vagas
+                        </dt>
+                        <dd class="mt-0.5 font-semibold text-texto">
+                          {{ ride.available_seats }}/{{ ride.total_seats }}
+                        </dd>
+                      </div>
+                      @if (ride.vehicle) {
+                        <div>
+                          <dt class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+                            Veículo
+                          </dt>
+                          <dd class="mt-0.5 font-medium text-texto">
+                            {{ ride.vehicle.brand_model }} · {{ ride.vehicle.color }}
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+
+                    <div class="pt-0.5">
+                      <button
+                        type="button"
+                        data-testid="cancel-ride-btn"
+                        (click)="requestCancel(ride)"
+                        class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso"
+                      >
+                        Cancelar Carona
+                      </button>
+                    </div>
+                  </article>
+                }
+              }
+            </section>
+
+            <section
+              data-testid="group-completed"
+              class="space-y-3"
+              aria-labelledby="heading-completed"
+            >
+              <h2
+                id="heading-completed"
+                class="font-heading text-[15px] font-bold text-texto"
+              >
+                Concluídas
+              </h2>
+
+              @if (completedRides().length === 0) {
+                <p class="rounded-2xl bg-fundo p-4 font-body text-[13px] text-texto-suave">
+                  Nenhuma carona concluída.
+                </p>
+              } @else {
+                @for (ride of completedRides(); track ride.id) {
+                  <article
+                    data-testid="ride-card-completed"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm"
+                  >
+                    <div>
+                      <p class="font-subhead text-[14px] font-bold text-texto">
+                        {{ ride.origin }} → {{ ride.destination }}
+                      </p>
+                      <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
                         {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
                       </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                      @if (ride.women_only) {
-                        <span
-                          class="rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-primaria"
-                        >
-                          Elas por Elas
-                        </span>
-                      }
-                      <span
-                        class="rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto"
-                      >
-                        Aberta
-                      </span>
-                    </div>
-                  </div>
-
-                  <dl class="grid grid-cols-1 gap-2 font-body text-xs text-texto-suave sm:grid-cols-3">
-                    <div>
-                      <dt class="font-semibold text-texto">Ponto de encontro</dt>
-                      <dd>{{ ride.meeting_point }}</dd>
-                    </div>
-                    <div>
-                      <dt class="font-semibold text-texto">Vagas</dt>
-                      <dd>{{ ride.available_seats }}/{{ ride.total_seats }}</dd>
-                    </div>
-                    @if (ride.vehicle) {
-                      <div>
-                        <dt class="font-semibold text-texto">Veículo</dt>
-                        <dd>{{ ride.vehicle.brand_model }} · {{ ride.vehicle.color }}</dd>
-                      </div>
-                    }
-                  </dl>
-
-                  <div class="pt-1">
-                    <button
-                      type="button"
-                      data-testid="cancel-ride-btn"
-                      (click)="requestCancel(ride)"
-                      class="rounded-xl border border-perigo px-4 py-2 font-body text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso"
+                    <span
+                      class="rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto-suave"
                     >
-                      Cancelar Carona
-                    </button>
-                  </div>
-                </article>
+                      Concluída
+                    </span>
+                  </article>
+                }
               }
-            }
-          </section>
+            </section>
 
-          <section
-            data-testid="group-completed"
-            class="space-y-3"
-            aria-labelledby="heading-completed"
-          >
-            <h2
-              id="heading-completed"
-              class="font-display text-base font-bold tracking-tight text-texto"
+            <section
+              data-testid="group-cancelled"
+              class="space-y-3"
+              aria-labelledby="heading-cancelled"
             >
-              Concluídas
-            </h2>
+              <h2
+                id="heading-cancelled"
+                class="font-heading text-[15px] font-bold text-texto"
+              >
+                Canceladas
+              </h2>
 
-            @if (completedRides().length === 0) {
-              <p class="rounded-2xl bg-superficie p-4 font-body text-sm text-texto-suave shadow-sm">
-                Nenhuma carona concluída.
-              </p>
-            } @else {
-              @for (ride of completedRides(); track ride.id) {
-                <article
-                  data-testid="ride-card-completed"
-                  class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-superficie p-4 shadow-sm"
-                >
-                  <div>
-                    <p class="font-display text-sm font-bold text-texto">
-                      {{ ride.origin }} → {{ ride.destination }}
-                    </p>
-                    <p class="mt-0.5 font-caption text-xs text-texto-suave">
-                      {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
-                    </p>
-                  </div>
-
-                  <span
-                    class="rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto-suave"
+              @if (cancelledRides().length === 0) {
+                <p class="rounded-2xl bg-fundo p-4 font-body text-[13px] text-texto-suave">
+                  Nenhuma carona cancelada.
+                </p>
+              } @else {
+                @for (ride of cancelledRides(); track ride.id) {
+                  <article
+                    data-testid="ride-card-cancelled"
+                    class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm"
                   >
-                    Concluída
-                  </span>
-                </article>
+                    <div>
+                      <p class="font-subhead text-[14px] font-bold text-texto">
+                        {{ ride.origin }} → {{ ride.destination }}
+                      </p>
+                      <p class="mt-0.5 font-caption text-[11px] text-texto-suave">
+                        {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                      </p>
+                    </div>
+
+                    <span
+                      class="rounded-full bg-perigo/10 px-3 py-1 font-caption text-[11px] font-semibold text-perigo"
+                    >
+                      Cancelada
+                    </span>
+                  </article>
+                }
               }
-            }
-          </section>
-
-          <section
-            data-testid="group-cancelled"
-            class="space-y-3"
-            aria-labelledby="heading-cancelled"
-          >
-            <h2
-              id="heading-cancelled"
-              class="font-display text-base font-bold tracking-tight text-texto"
-            >
-              Canceladas
-            </h2>
-
-            @if (cancelledRides().length === 0) {
-              <p class="rounded-2xl bg-superficie p-4 font-body text-sm text-texto-suave shadow-sm">
-                Nenhuma carona cancelada.
-              </p>
-            } @else {
-              @for (ride of cancelledRides(); track ride.id) {
-                <article
-                  data-testid="ride-card-cancelled"
-                  class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-superficie p-4 shadow-sm"
-                >
-                  <div>
-                    <p class="font-display text-sm font-bold text-texto">
-                      {{ ride.origin }} → {{ ride.destination }}
-                    </p>
-                    <p class="mt-0.5 font-caption text-xs text-texto-suave">
-                      {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
-                    </p>
-                  </div>
-
-                  <span
-                    class="rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-perigo"
-                  >
-                    Cancelada
-                  </span>
-                </article>
-              }
-            }
-          </section>
-        </div>
+            </section>
+          </div>
+        }
       }
-    }
+    </section>
+
+    <app-bottom-navbar />
   </main>
 
   @if (ridePendingCancel(); as ride) {
@@ -277,11 +311,11 @@
       aria-modal="true"
       aria-labelledby="cancel-dialog-title"
     >
-      <div class="w-full max-w-md space-y-4 rounded-3xl bg-superficie p-6 shadow-lg">
-        <h2 id="cancel-dialog-title" class="font-display text-lg font-bold text-texto">
+      <div class="w-full max-w-md space-y-4 rounded-3xl bg-superficie p-6 shadow-xl">
+        <h2 id="cancel-dialog-title" class="font-heading text-lg font-bold text-texto">
           Cancelar carona
         </h2>
-        <p class="font-body text-sm text-texto-suave">
+        <p class="font-body text-[13px] text-texto-suave">
           Tem certeza que deseja cancelar a carona
           <span class="font-semibold text-texto">{{ ride.origin }} → {{ ride.destination }}</span>?
         </p>
@@ -316,7 +350,7 @@
             data-testid="dismiss-cancel-btn"
             [disabled]="cancelling()"
             (click)="dismissCancel()"
-            class="rounded-xl border border-borda px-4 py-2 font-body text-xs font-semibold text-texto transition-colors hover:bg-fundo disabled:opacity-50"
+            class="rounded-xl border border-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-primaria transition-colors hover:bg-primaria/5 disabled:opacity-50"
           >
             Voltar
           </button>
@@ -325,7 +359,7 @@
             data-testid="confirm-cancel-btn"
             [disabled]="cancelling()"
             (click)="confirmCancel()"
-            class="rounded-xl bg-perigo px-4 py-2 font-body text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
+            class="rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
           >
             @if (cancelling()) {
               Cancelando...

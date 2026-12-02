@@ -121,7 +121,6 @@ describe('MyRidesComponent', () => {
     expect(openGroup).toBeTruthy();
     expect(openGroup.textContent).toContain('UTFPR Centro');
     expect(openGroup.textContent).toContain('Jardim das Flores');
-    expect(openGroup.textContent).toContain('Entrada principal');
     expect(openGroup.textContent).toContain('2/4');
     expect(openGroup.textContent).toContain('Toyota Corolla');
     expect(openGroup.textContent).toContain('Prata');
