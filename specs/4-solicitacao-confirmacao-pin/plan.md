@@ -21,7 +21,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Criar `RideRequestService` (solicitação e expiração RN22) e ampliar `NotificationService`**
+- [x] **Tarefa 1 — Criar `RideRequestService` (solicitação e expiração RN22) e ampliar `NotificationService`**
   - Cobre: CA1 (criação/notificação), CA11
   - Teste primeiro: `notification.service.spec.ts` e `ride-request.service.spec.ts` provando o cálculo de `expires_at` nas 4 faixas da RN22 (`>48h`, `12h–48h`, `2h–12h`, `<2h`), criação de solicitação `pending` com envio de `request_received`, e expiração automática para `expired` com `request_expired` ao carregar solicitações vencidas.
   - Arquivos previstos: `apps/web/src/app/core/models/ride-request.model.ts`, `apps/web/src/app/core/services/notification.service.ts`, `apps/web/src/app/core/services/notification.service.spec.ts`, `apps/web/src/app/core/services/ride-request.service.ts`, `apps/web/src/app/core/services/ride-request.service.spec.ts`

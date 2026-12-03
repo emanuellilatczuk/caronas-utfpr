@@ -74,4 +74,84 @@ describe('NotificationService', () => {
     expect(result).toEqual([]);
     httpTesting.expectNone(notificationsUrl);
   });
+
+  it('cria notificação request_received para o motorista da carona (CA1)', async () => {
+    const promise = service.notifyRequestReceived(sampleRide, 'Maria Silva');
+
+    const req = httpTesting.expectOne(notificationsUrl);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    const body = req.request.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user_id: 'driver-1',
+      ride_id: 'ride-1',
+      type: 'request_received',
+      read_at: null,
+    });
+    expect(body['message']).toContain('Maria Silva');
+    expect(typeof body['created_at']).toBe('string');
+
+    req.flush([{ id: 'notif-1', ...body }]);
+    const result = await promise;
+    expect(result.id).toBe('notif-1');
+    expect(result.type).toBe('request_received');
+  });
+
+  it('cria notificação request_expired para o passageiro (CA11)', async () => {
+    const promise = service.notifyRequestExpired(sampleRide, 'passenger-1');
+
+    const req = httpTesting.expectOne(notificationsUrl);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    const body = req.request.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user_id: 'passenger-1',
+      ride_id: 'ride-1',
+      type: 'request_expired',
+      read_at: null,
+    });
+    expect(typeof body['message']).toBe('string');
+    expect((body['message'] as string).length).toBeGreaterThan(0);
+
+    req.flush([{ id: 'notif-2', ...body }]);
+    const result = await promise;
+    expect(result.type).toBe('request_expired');
+  });
+
+  it('cria notificação request_rejected para o passageiro (CA4)', async () => {
+    const promise = service.notifyRequestRejected(sampleRide, 'passenger-1');
+
+    const req = httpTesting.expectOne(notificationsUrl);
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user_id: 'passenger-1',
+      ride_id: 'ride-1',
+      type: 'request_rejected',
+      read_at: null,
+    });
+
+    req.flush([{ id: 'notif-3', ...body }]);
+    const result = await promise;
+    expect(result.type).toBe('request_rejected');
+  });
+
+  it('cria notificação booking_cancelled para o motorista (CA10)', async () => {
+    const promise = service.notifyBookingCancelled(sampleRide, 'João Pedro');
+
+    const req = httpTesting.expectOne(notificationsUrl);
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user_id: 'driver-1',
+      ride_id: 'ride-1',
+      type: 'booking_cancelled',
+      read_at: null,
+    });
+    expect(body['message']).toContain('João Pedro');
+
+    req.flush([{ id: 'notif-4', ...body }]);
+    const result = await promise;
+    expect(result.type).toBe('booking_cancelled');
+  });
 });

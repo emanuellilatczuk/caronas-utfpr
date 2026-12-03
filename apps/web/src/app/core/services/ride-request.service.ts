@@ -1,0 +1,200 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  DriverRideRequest,
+  PassengerRideRequest,
+  RideRequest,
+} from '../models/ride-request.model';
+import { Ride } from '../models/ride.model';
+import { AuthService } from './auth.service';
+import { NotificationService } from './notification.service';
+import { SessionExpiredError } from './ride.service';
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
+const CREATE_REQUEST_ERROR_MESSAGE = 'Não foi possível solicitar a carona. Tente novamente.';
+const LOAD_REQUESTS_ERROR_MESSAGE = 'Não foi possível carregar as solicitações. Tente novamente.';
+
+export function calculateRequestExpiresAt(departureTime: string, now = new Date()): string {
+  const departureMs = new Date(departureTime).getTime();
+  const nowMs = now.getTime();
+  const diffHours = (departureMs - nowMs) / HOUR_MS;
+
+  let ttlMs: number;
+  if (diffHours > 48) {
+    ttlMs = 24 * HOUR_MS;
+  } else if (diffHours >= 12) {
+    ttlMs = 6 * HOUR_MS;
+  } else if (diffHours >= 2) {
+    ttlMs = 1 * HOUR_MS;
+  } else {
+    ttlMs = 15 * MINUTE_MS;
+  }
+
+  return new Date(nowMs + ttlMs).toISOString();
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class RideRequestService {
+  private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
+
+  private readonly passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
+  readonly passengerRequests = this.passengerRequestsSignal.asReadonly();
+
+  private readonly driverRequestsByRideSignal = signal<Record<string, DriverRideRequest[]>>({});
+  readonly driverRequestsByRide = this.driverRequestsByRideSignal.asReadonly();
+
+  async createRequest(ride: Ride): Promise<RideRequest> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    const payload = {
+      ride_id: ride.id,
+      passenger_id: user.id,
+      status: 'pending' as const,
+      expires_at: calculateRequestExpiresAt(ride.departure_time),
+    };
+
+    try {
+      const rows = await firstValueFrom(
+        this.http.post<RideRequest[]>(`${this.restUrl}/ride_requests`, payload, {
+          headers: { Prefer: 'return=representation' },
+        }),
+      );
+      const created = rows[0];
+      const enriched: PassengerRideRequest = { ...created, ride };
+      this.passengerRequestsSignal.update((current) => [enriched, ...current]);
+      await this.notificationService.notifyRequestReceived(ride, user.name);
+      return created;
+    } catch (error) {
+      throw mapRequestHttpError(error, CREATE_REQUEST_ERROR_MESSAGE);
+    }
+  }
+
+  async loadPassengerRequests(): Promise<PassengerRideRequest[]> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      this.passengerRequestsSignal.set([]);
+      return [];
+    }
+
+    try {
+      const rows = await firstValueFrom(
+        this.http.get<PassengerRideRequest[]>(`${this.restUrl}/ride_requests`, {
+          params: {
+            passenger_id: `eq.${user.id}`,
+            select:
+              '*,ride:rides(*,driver:users!rides_driver_id_fkey(id,name,gender,avatar_url),vehicle:vehicles(id,brand_model,color)),pin:ride_request_pins(request_id,passenger_id,pin_code,created_at)',
+            order: 'created_at.desc',
+          },
+        }),
+      );
+
+      const normalized = rows.map(normalizePassengerRequest);
+      const resolved = await this.expireOverdueRequests(normalized, (req) => req.ride);
+      this.passengerRequestsSignal.set(resolved);
+      return resolved;
+    } catch (error) {
+      throw mapRequestHttpError(error, LOAD_REQUESTS_ERROR_MESSAGE);
+    }
+  }
+
+  async loadDriverRequests(ride: Ride): Promise<DriverRideRequest[]> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      return [];
+    }
+
+    try {
+      const rows = await firstValueFrom(
+        this.http.get<DriverRideRequest[]>(`${this.restUrl}/ride_requests`, {
+          params: {
+            ride_id: `eq.${ride.id}`,
+            select: '*,passenger:users!ride_requests_passenger_id_fkey(id,name,gender,avatar_url)',
+            order: 'created_at.asc',
+          },
+        }),
+      );
+
+      const resolved = await this.expireOverdueRequests(rows, () => ride);
+      this.driverRequestsByRideSignal.update((current) => ({
+        ...current,
+        [ride.id]: resolved,
+      }));
+      return resolved;
+    } catch (error) {
+      throw mapRequestHttpError(error, LOAD_REQUESTS_ERROR_MESSAGE);
+    }
+  }
+
+  private async expireOverdueRequests<T extends RideRequest>(
+    requests: T[],
+    getRide: (request: T) => Ride | undefined,
+  ): Promise<T[]> {
+    const nowMs = Date.now();
+    const updated = await Promise.all(
+      requests.map(async (request) => {
+        if (!isExpiredPendingRequest(request, nowMs)) {
+          return request;
+        }
+
+        await firstValueFrom(
+          this.http.patch<RideRequest[]>(
+            `${this.restUrl}/ride_requests`,
+            { status: 'expired' },
+            {
+              params: { id: `eq.${request.id}` },
+              headers: { Prefer: 'return=representation' },
+            },
+          ),
+        );
+
+        const ride = getRide(request);
+        if (ride) {
+          await this.notificationService.notifyRequestExpired(ride, request.passenger_id);
+        }
+
+        return {
+          ...request,
+          status: 'expired' as const,
+        };
+      }),
+    );
+
+    return updated;
+  }
+}
+
+function normalizePassengerRequest(request: PassengerRideRequest): PassengerRideRequest {
+  const pinRecord = Array.isArray(request.pin) ? request.pin[0] : request.pin;
+  return {
+    ...request,
+    pin_code: request.pin_code ?? pinRecord?.pin_code,
+  };
+}
+
+function isExpiredPendingRequest(request: RideRequest, nowMs: number): boolean {
+  if (request.status !== 'pending' || !request.expires_at) {
+    return false;
+  }
+  const expiresAtMs = new Date(request.expires_at).getTime();
+  return Number.isFinite(expiresAtMs) && expiresAtMs <= nowMs;
+}
+
+function mapRequestHttpError(error: unknown, fallbackMessage: string): Error {
+  if (error instanceof HttpErrorResponse && error.status === 401) {
+    return new SessionExpiredError({ cause: error });
+  }
+  return new Error(fallbackMessage, { cause: error });
+}
