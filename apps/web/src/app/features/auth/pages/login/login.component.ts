@@ -3,18 +3,22 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { LoginCredentials } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { utfprEmailValidator } from '../../../../core/validators/auth.validators';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, OfflineNoticeComponent],
   templateUrl: './login.component.html',
 })
 export class LoginComponent {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly router = inject(Router);
 
+  readonly isOffline = this.networkStatus.isOffline;
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(this.readInitialInfoMessage());
@@ -40,7 +44,11 @@ export class LoginComponent {
   });
 
   async onSubmit(): Promise<void> {
-    if (this.form.invalid || this.loading()) {
+    if (this.isOffline() || this.loading()) {
+      return;
+    }
+
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -59,6 +67,13 @@ export class LoginComponent {
       await this.authService.login(credentials);
       await this.router.navigateByUrl('/home');
     } catch (error) {
+      if (this.isNetworkFailure(error)) {
+        this.errorMessage.set(
+          'Não foi possível concluir a operação por falta de conexão com a internet.',
+        );
+        return;
+      }
+
       const msg = error instanceof Error ? error.message : 'Erro ao realizar login';
       this.errorMessage.set(msg);
 
@@ -68,5 +83,20 @@ export class LoginComponent {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private isNetworkFailure(error: unknown): boolean {
+    if (this.isOffline()) {
+      return true;
+    }
+    if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+      return true;
+    }
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'status' in error &&
+      (error as { status: unknown }).status === 0
+    );
   }
 }

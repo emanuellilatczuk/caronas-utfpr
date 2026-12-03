@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
 import { Ride } from '../../../../core/models/ride.model';
 import { User } from '../../../../core/models/user.model';
@@ -21,6 +22,7 @@ describe('HomeComponent - formulário de busca', () => {
     createRequest: ReturnType<typeof vi.fn>;
   };
   let authUser: ReturnType<typeof signal<User | null>>;
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
 
   const eligibleRide: Ride = {
     id: 'ride-1',
@@ -50,6 +52,7 @@ describe('HomeComponent - formulário de busca', () => {
   };
 
   beforeEach(async () => {
+    isOfflineSignal = signal(false);
     rideServiceSpy = {
       searchRides: vi.fn().mockResolvedValue([eligibleRide]),
     };
@@ -78,6 +81,13 @@ describe('HomeComponent - formulário de busca', () => {
         provideRouter([]),
         { provide: RideService, useValue: rideServiceSpy },
         { provide: RideRequestService, useValue: rideRequestServiceSpy },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
+            isOnline: () => !isOfflineSignal(),
+          },
+        },
         {
           provide: AuthService,
           useValue: {
@@ -655,6 +665,126 @@ describe('HomeComponent - formulário de busca', () => {
 
       expect(navigateByUrlSpy).toHaveBeenCalledWith('/login');
       expect(fixture.debugElement.query(By.css('[data-testid="ride-request-error"]'))).toBeNull();
+    });
+  });
+
+  describe('Modo Offline na busca e solicitação da Home', () => {
+    it('deve desabilitar o botão Buscar Caronas, exibir explicação visível offline e reabilitar ao reconectar (CA2, CA3)', () => {
+      component.searchForm.setValue({
+        origin: 'UTFPR',
+        destination: 'Centro',
+        date: '2030-05-12',
+        time: '14:00',
+        womenOnly: false,
+      });
+      fixture.detectChanges();
+
+      const submitBtn = fixture.debugElement.query(
+        By.css('[data-testid="search-form"] button[type="submit"]'),
+      ).nativeElement as HTMLButtonElement;
+      expect(submitBtn.disabled).toBe(false);
+      expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+
+      isOfflineSignal.set(true);
+      fixture.detectChanges();
+
+      expect(submitBtn.disabled).toBe(true);
+      const notice = fixture.debugElement.query(By.css('[data-testid="offline-notice"]'));
+      expect(notice).toBeTruthy();
+      expect(notice.nativeElement.textContent).toContain(
+        'Ação indisponível sem conexão com a internet.',
+      );
+
+      isOfflineSignal.set(false);
+      fixture.detectChanges();
+
+      expect(submitBtn.disabled).toBe(false);
+      expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+    });
+
+    it('não deve buscar ao disparar onSearch offline (ex.: tecla Enter) (CA2)', async () => {
+      component.searchForm.setValue({
+        origin: 'UTFPR',
+        destination: 'Centro',
+        date: '2030-05-12',
+        time: '14:00',
+        womenOnly: false,
+      });
+      isOfflineSignal.set(true);
+      fixture.detectChanges();
+
+      await component.onSearch();
+
+      expect(rideServiceSpy.searchRides).not.toHaveBeenCalled();
+      expect(component.searchState()).toBe('not-searched');
+    });
+
+    it('deve encerrar loading, preservar filtros e exibir mensagem de falta de conexão se a rede cair durante a busca (CA5)', async () => {
+      let rejectSearch!: (reason?: unknown) => void;
+      rideServiceSpy.searchRides.mockImplementation(
+        () =>
+          new Promise((_, reject) => {
+            rejectSearch = reject;
+          }),
+      );
+
+      component.searchForm.setValue({
+        origin: 'UTFPR',
+        destination: 'Centro',
+        date: '2030-05-12',
+        time: '14:00',
+        womenOnly: true,
+      });
+      fixture.detectChanges();
+
+      const searchPromise = component.onSearch();
+      fixture.detectChanges();
+      expect(component.searchState()).toBe('loading');
+
+      isOfflineSignal.set(true);
+      rejectSearch(new TypeError('Failed to fetch'));
+      await searchPromise;
+      fixture.detectChanges();
+
+      expect(component.searchState()).toBe('error');
+      expect(component.searchForm.value).toEqual({
+        origin: 'UTFPR',
+        destination: 'Centro',
+        date: '2030-05-12',
+        time: '14:00',
+        womenOnly: true,
+      });
+      const errorEl = fixture.debugElement.query(By.css('[data-testid="search-error"]'));
+      expect(errorEl).toBeTruthy();
+      expect(errorEl.nativeElement.textContent).toContain('conexão com a internet');
+    });
+
+    it('deve desabilitar Pedir Carona quando offline e reabilitar ao reconectar (CA2, CA3)', async () => {
+      component.searchForm.setValue({
+        origin: 'UTFPR',
+        destination: 'Centro',
+        date: '2030-05-12',
+        time: '14:00',
+        womenOnly: false,
+      });
+      await component.onSearch();
+      fixture.detectChanges();
+
+      const requestBtn = fixture.debugElement.query(By.css('[data-testid="request-ride-btn"]'))
+        .nativeElement as HTMLButtonElement;
+      expect(requestBtn.disabled).toBe(false);
+
+      isOfflineSignal.set(true);
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(true);
+      await component.requestRide(eligibleRide);
+      expect(rideRequestServiceSpy.createRequest).not.toHaveBeenCalled();
+
+      isOfflineSignal.set(false);
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(false);
     });
   });
 });

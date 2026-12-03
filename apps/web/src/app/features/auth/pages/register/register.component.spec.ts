@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { RegisterComponent } from './register.component';
 import { User } from '../../../../core/models/user.model';
 
@@ -11,6 +13,7 @@ describe('RegisterComponent', () => {
   let fixture: ComponentFixture<RegisterComponent>;
   let router: Router;
   let authServiceSpy: { register: ReturnType<typeof vi.fn> };
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
 
   const mockUser: User = {
     id: 'user-1',
@@ -21,6 +24,7 @@ describe('RegisterComponent', () => {
   };
 
   beforeEach(async () => {
+    isOfflineSignal = signal(false);
     authServiceSpy = {
       register: vi.fn().mockResolvedValue({ user: mockUser, sessionActive: true }),
     };
@@ -30,6 +34,13 @@ describe('RegisterComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authServiceSpy },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
+            isOnline: () => !isOfflineSignal(),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -234,5 +245,90 @@ describe('RegisterComponent', () => {
     expect(component.form.value.password).toBe('senhaSegura123');
     expect(component.form.value.confirmPassword).toBe('senhaSegura123');
     expect(component.form.value.gender).toBe('male');
+  });
+
+  it('deve desabilitar o botão Cadastrar, exibir explicação visível offline e reabilitar ao reconectar (CA2, CA3)', () => {
+    component.form.setValue({
+      name: 'Ana UTFPR',
+      email: 'ana@alunos.utfpr.edu.br',
+      password: 'senhaSegura123',
+      confirmPassword: 'senhaSegura123',
+      gender: 'female',
+    });
+    fixture.detectChanges();
+
+    const submitBtn = fixture.debugElement.query(By.css('button[type="submit"]'))
+      .nativeElement as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+
+    isOfflineSignal.set(true);
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(true);
+    const notice = fixture.debugElement.query(By.css('[data-testid="offline-notice"]'));
+    expect(notice).toBeTruthy();
+    expect(notice.nativeElement.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+    isOfflineSignal.set(false);
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+  });
+
+  it('não deve submeter ao disparar onSubmit offline (ex.: tecla Enter) (CA2)', async () => {
+    component.form.setValue({
+      name: 'Ana UTFPR',
+      email: 'ana@alunos.utfpr.edu.br',
+      password: 'senhaSegura123',
+      confirmPassword: 'senhaSegura123',
+      gender: 'female',
+    });
+    isOfflineSignal.set(true);
+    fixture.detectChanges();
+
+    await component.onSubmit();
+
+    expect(authServiceSpy.register).not.toHaveBeenCalled();
+    expect(component.loading()).toBe(false);
+  });
+
+  it('deve encerrar loading, preservar dados e exibir mensagem de falta de conexão se a rede cair durante o cadastro (CA5)', async () => {
+    let rejectRegister!: (reason?: unknown) => void;
+    authServiceSpy.register.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectRegister = reject;
+        }),
+    );
+
+    component.form.setValue({
+      name: 'Carlos UTFPR',
+      email: 'carlos@utfpr.edu.br',
+      password: 'senhaSegura123',
+      confirmPassword: 'senhaSegura123',
+      gender: 'male',
+    });
+    fixture.detectChanges();
+
+    const submitPromise = component.onSubmit();
+    fixture.detectChanges();
+    expect(component.loading()).toBe(true);
+
+    isOfflineSignal.set(true);
+    rejectRegister(new TypeError('Failed to fetch'));
+    await submitPromise;
+    fixture.detectChanges();
+
+    expect(component.loading()).toBe(false);
+    expect(component.form.value.name).toBe('Carlos UTFPR');
+    expect(component.form.value.email).toBe('carlos@utfpr.edu.br');
+    expect(component.form.value.password).toBe('senhaSegura123');
+    expect(component.form.value.confirmPassword).toBe('senhaSegura123');
+    expect(component.form.value.gender).toBe('male');
+    const alertEl = fixture.debugElement.query(By.css('[data-testid="alert-error"]'));
+    expect(alertEl).toBeTruthy();
+    expect(alertEl.nativeElement.textContent).toContain('conexão com a internet');
   });
 });
