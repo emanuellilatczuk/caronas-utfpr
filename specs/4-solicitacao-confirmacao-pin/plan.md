@@ -46,7 +46,7 @@
   - Teste primeiro: `my-rides.component.spec.ts` provando seleção da aba via query param `tab=passenger`, renderização dos estados (`Solicitação Pendente` com cancelamento em 1 clique, `Reserva Confirmada` com os 4 dígitos do PIN e cancelamento mediante confirmação, `Recusada` e `Expirada`) e preservação do estado anterior em falha de rede.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`
 
-- [ ] **Tarefa 6 — Exibir e gerenciar solicitações pendentes na aba "Como motorista" em `/rides`**
+- [x] **Tarefa 6 — Exibir e gerenciar solicitações pendentes na aba "Como motorista" em `/rides`**
   - Cobre: CA3, CA4, CA12, CA13
   - Teste primeiro: `my-rides.component.spec.ts` provando listagem das solicitações `pending` nos cards do motorista, execução de **"Aceitar"** e **"Recusar"** com loading por ação, exibição de `"Esta carona não possui mais vagas disponíveis"` em disputa simultânea e recarregamento dos dados.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`

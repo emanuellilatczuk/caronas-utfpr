@@ -2,7 +2,10 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
+import {
+  DriverRideRequest,
+  PassengerRideRequest,
+} from '../../../../core/models/ride-request.model';
 import { Ride } from '../../../../core/models/ride.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
@@ -38,11 +41,17 @@ export class MyRidesComponent implements OnInit {
   readonly passengerActionError = signal<string | null>(null);
   readonly requestPendingCancel = signal<PassengerRideRequest | null>(null);
 
+  readonly processingDriverRequest = signal<{ id: string; action: 'accept' | 'reject' } | null>(
+    null,
+  );
+  readonly driverActionError = signal<string | null>(null);
+
   readonly myRides = this.rideService.myRides;
   readonly openRides = this.rideService.openRides;
   readonly completedRides = this.rideService.completedRides;
   readonly cancelledRides = this.rideService.cancelledRides;
   readonly passengerRequests = this.rideRequestService.passengerRequests;
+  readonly driverRequestsByRide = this.rideRequestService.driverRequestsByRide;
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -62,9 +71,29 @@ export class MyRidesComponent implements OnInit {
       await this.rideService.loadMyRides();
     } catch {
       this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
+      return;
     } finally {
       this.loading.set(false);
     }
+
+    await this.loadDriverRequestsForOpenRides();
+  }
+
+  private async loadDriverRequestsForOpenRides(): Promise<void> {
+    const rides = this.openRides();
+    await Promise.all(
+      rides.map(async (ride) => {
+        try {
+          await this.rideRequestService.loadDriverRequests(ride);
+        } catch (error: unknown) {
+          if (!(error instanceof SessionExpiredError)) {
+            this.driverActionError.set(
+              'Não foi possível carregar as solicitações pendentes. Tente novamente.',
+            );
+          }
+        }
+      }),
+    );
   }
 
   private async loadPassengerRequests(): Promise<void> {
@@ -210,6 +239,75 @@ export class MyRidesComponent implements OnInit {
       return false;
     } finally {
       this.cancellingRequestId.set(null);
+    }
+  }
+
+  pendingRequestsForRide(rideId: string): DriverRideRequest[] {
+    return (this.driverRequestsByRide()[rideId] ?? []).filter(
+      (request) => request.status === 'pending',
+    );
+  }
+
+  async acceptRequest(request: DriverRideRequest, ride: Ride): Promise<void> {
+    await this.executeDriverRequestAction(
+      request.id,
+      'accept',
+      'Não foi possível aceitar a solicitação. Tente novamente.',
+      async () => {
+        await this.rideRequestService.acceptRequest(request.id, ride);
+        await this.rideService.loadMyRides();
+      },
+    );
+  }
+
+  async rejectRequest(request: DriverRideRequest, ride: Ride): Promise<void> {
+    await this.executeDriverRequestAction(
+      request.id,
+      'reject',
+      'Não foi possível recusar a solicitação. Tente novamente.',
+      async () => {
+        await this.rideRequestService.rejectRequest(request.id, ride);
+      },
+    );
+  }
+
+  private async executeDriverRequestAction(
+    requestId: string,
+    action: 'accept' | 'reject',
+    fallbackMessage: string,
+    operation: () => Promise<void>,
+  ): Promise<void> {
+    if (this.processingDriverRequest() !== null) {
+      return;
+    }
+
+    this.driverActionError.set(null);
+    this.processingDriverRequest.set({ id: requestId, action });
+
+    try {
+      await operation();
+    } catch (error: unknown) {
+      await this.handleDriverRequestError(error, fallbackMessage);
+    } finally {
+      this.processingDriverRequest.set(null);
+    }
+  }
+
+  private async handleDriverRequestError(error: unknown, fallbackMessage: string): Promise<void> {
+    if (error instanceof SessionExpiredError) {
+      return;
+    }
+
+    const message = error instanceof Error && error.message ? error.message : fallbackMessage;
+    this.driverActionError.set(message);
+
+    if (message === 'Esta carona não possui mais vagas disponíveis') {
+      try {
+        await this.rideService.loadMyRides();
+        await this.loadDriverRequestsForOpenRides();
+      } catch {
+        // Mantém a mensagem principal de indisponibilidade de vagas
+      }
     }
   }
 }

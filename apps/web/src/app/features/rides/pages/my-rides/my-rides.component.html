@@ -261,6 +261,18 @@
               </div>
             }
 
+            @if (driverActionError()) {
+              <div
+                role="alert"
+                data-testid="driver-action-error"
+                class="rounded-2xl border border-perigo/20 bg-perigo/10 p-4"
+              >
+                <p class="font-caption text-[11px] font-medium text-perigo">
+                  {{ driverActionError() }}
+                </p>
+              </div>
+            }
+
             <section data-testid="group-open" class="space-y-3" aria-labelledby="heading-open">
               <h2
                 id="heading-open"
@@ -339,6 +351,68 @@
                         </div>
                       }
                     </dl>
+
+                    @if (pendingRequestsForRide(ride.id); as pendingRequests) {
+                      @if (pendingRequests.length > 0) {
+                        <div
+                          data-testid="driver-pending-requests"
+                          class="space-y-2.5 rounded-xl bg-fundo p-3.5"
+                        >
+                          <p
+                            class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+                          >
+                            Solicitações pendentes ({{ pendingRequests.length }})
+                          </p>
+
+                          @for (request of pendingRequests; track request.id) {
+                            <div
+                              [attr.data-testid]="'driver-request-item-' + request.id"
+                              class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-superficie p-3 shadow-xs"
+                            >
+                              <span class="font-body text-[13px] font-semibold text-texto">
+                                {{ request.passenger?.name ?? 'Passageiro' }}
+                              </span>
+
+                              <div class="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  data-testid="accept-request-btn"
+                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  (click)="acceptRequest(request, ride)"
+                                  class="rounded-xl bg-primaria px-3.5 py-2 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
+                                >
+                                  @if (
+                                    processingDriverRequest()?.id === request.id &&
+                                    processingDriverRequest()?.action === 'accept'
+                                  ) {
+                                    Aceitando...
+                                  } @else {
+                                    Aceitar
+                                  }
+                                </button>
+
+                                <button
+                                  type="button"
+                                  data-testid="reject-request-btn"
+                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  (click)="rejectRequest(request, ride)"
+                                  class="rounded-xl border border-perigo/30 bg-perigo/5 px-3.5 py-2 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
+                                >
+                                  @if (
+                                    processingDriverRequest()?.id === request.id &&
+                                    processingDriverRequest()?.action === 'reject'
+                                  ) {
+                                    Recusando...
+                                  } @else {
+                                    Recusar
+                                  }
+                                </button>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
 
                     <div class="pt-0.5">
                       <button

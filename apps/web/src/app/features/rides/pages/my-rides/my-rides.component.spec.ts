@@ -4,7 +4,10 @@ import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@a
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
+import {
+  DriverRideRequest,
+  PassengerRideRequest,
+} from '../../../../core/models/ride-request.model';
 import { Ride } from '../../../../core/models/ride.model';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
@@ -17,11 +20,15 @@ describe('MyRidesComponent', () => {
   let completedRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let cancelledRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let passengerRequestsSignal: ReturnType<typeof signal<PassengerRideRequest[]>>;
+  let driverRequestsByRideSignal: ReturnType<typeof signal<Record<string, DriverRideRequest[]>>>;
   let loadMyRidesMock: ReturnType<typeof vi.fn>;
   let countAffectedPassengersMock: ReturnType<typeof vi.fn>;
   let cancelRideMock: ReturnType<typeof vi.fn>;
   let loadPassengerRequestsMock: ReturnType<typeof vi.fn>;
   let cancelRequestMock: ReturnType<typeof vi.fn>;
+  let loadDriverRequestsMock: ReturnType<typeof vi.fn>;
+  let acceptRequestMock: ReturnType<typeof vi.fn>;
+  let rejectRequestMock: ReturnType<typeof vi.fn>;
 
   const makeRide = (id: string, overrides: Partial<Ride> = {}): Ride => ({
     id,
@@ -58,17 +65,39 @@ describe('MyRidesComponent', () => {
     ...overrides,
   });
 
+  const makeDriverRequest = (
+    id: string,
+    overrides: Partial<DriverRideRequest> = {},
+  ): DriverRideRequest => ({
+    id,
+    ride_id: 'ride-1',
+    passenger_id: 'passenger-1',
+    status: 'pending',
+    expires_at: '2099-05-10T10:00:00.000Z',
+    created_at: '2026-01-01T00:00:00.000Z',
+    passenger: {
+      id: 'passenger-1',
+      name: 'Ana Paula',
+      gender: 'female',
+    },
+    ...overrides,
+  });
+
   beforeEach(async () => {
     myRidesSignal = signal<Ride[]>([]);
     openRidesSignal = signal<Ride[]>([]);
     completedRidesSignal = signal<Ride[]>([]);
     cancelledRidesSignal = signal<Ride[]>([]);
     passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
+    driverRequestsByRideSignal = signal<Record<string, DriverRideRequest[]>>({});
     loadMyRidesMock = vi.fn().mockResolvedValue([]);
     countAffectedPassengersMock = vi.fn().mockResolvedValue(0);
     cancelRideMock = vi.fn().mockResolvedValue(undefined);
     loadPassengerRequestsMock = vi.fn().mockResolvedValue([]);
     cancelRequestMock = vi.fn().mockResolvedValue(undefined);
+    loadDriverRequestsMock = vi.fn().mockResolvedValue([]);
+    acceptRequestMock = vi.fn().mockResolvedValue(undefined);
+    rejectRequestMock = vi.fn().mockResolvedValue(undefined);
 
     await TestBed.configureTestingModule({
       imports: [MyRidesComponent],
@@ -96,8 +125,12 @@ describe('MyRidesComponent', () => {
           provide: RideRequestService,
           useValue: {
             passengerRequests: passengerRequestsSignal.asReadonly(),
+            driverRequestsByRide: driverRequestsByRideSignal.asReadonly(),
             loadPassengerRequests: loadPassengerRequestsMock,
             cancelRequest: cancelRequestMock,
+            loadDriverRequests: loadDriverRequestsMock,
+            acceptRequest: acceptRequestMock,
+            rejectRequest: rejectRequestMock,
           },
         },
       ],
@@ -739,6 +772,296 @@ describe('MyRidesComponent', () => {
 
       expect(
         fixture.nativeElement.querySelector('[data-testid="passenger-action-error"]'),
+      ).toBeNull();
+    });
+  });
+
+  describe('Aba Como motorista — solicitações pendentes (US05 Tarefa 6)', () => {
+    it('carrega e lista apenas solicitações pending nos cards das caronas abertas do motorista', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p1', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+        passenger: { id: 'p-1', name: 'Carlos Silva', gender: 'male' },
+      });
+      const acceptedReq = makeDriverRequest('req-a1', {
+        ride_id: 'ride-open-1',
+        status: 'accepted',
+        passenger: { id: 'p-2', name: 'Mariana Souza', gender: 'female' },
+      });
+      driverRequestsByRideSignal.set({
+        'ride-open-1': [pendingReq, acceptedReq],
+      });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadDriverRequestsMock).toHaveBeenCalledWith(openRide);
+      const pendingList = fixture.nativeElement.querySelector(
+        '[data-testid="driver-pending-requests"]',
+      ) as HTMLElement;
+      expect(pendingList).toBeTruthy();
+      expect(pendingList.textContent).toContain('Carlos Silva');
+      expect(pendingList.textContent).not.toContain('Mariana Souza');
+      expect(
+        pendingList.querySelector('[data-testid="accept-request-btn"]'),
+      ).toBeTruthy();
+      expect(
+        pendingList.querySelector('[data-testid="reject-request-btn"]'),
+      ).toBeTruthy();
+    });
+
+    it('aceita solicitação pendente com loading por ação, evita duplo clique e recarrega caronas (CA3, CA13)', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 2, total_seats: 4 });
+      const updatedRide = makeRide('ride-open-1', { available_seats: 1, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p1', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+        passenger: { id: 'p-1', name: 'Carlos Silva', gender: 'male' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-1': [pendingReq] });
+
+      let resolveAccept!: (value: DriverRideRequest) => void;
+      acceptRequestMock.mockImplementation(
+        () =>
+          new Promise<DriverRideRequest>((resolve) => {
+            resolveAccept = resolve;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const acceptBtn = fixture.nativeElement.querySelector(
+        '[data-testid="accept-request-btn"]',
+      ) as HTMLButtonElement;
+      const rejectBtn = fixture.nativeElement.querySelector(
+        '[data-testid="reject-request-btn"]',
+      ) as HTMLButtonElement;
+
+      acceptBtn.click();
+      fixture.detectChanges();
+
+      expect(acceptBtn.disabled).toBe(true);
+      expect(rejectBtn.disabled).toBe(true);
+      expect(acceptBtn.textContent).toContain('Aceitando...');
+
+      acceptBtn.click();
+      expect(acceptRequestMock).toHaveBeenCalledTimes(1);
+      expect(acceptRequestMock).toHaveBeenCalledWith('req-p1', openRide);
+
+      loadMyRidesMock.mockImplementation(async () => {
+        myRidesSignal.set([updatedRide]);
+        openRidesSignal.set([updatedRide]);
+        return [updatedRide];
+      });
+      driverRequestsByRideSignal.set({
+        'ride-open-1': [{ ...pendingReq, status: 'accepted' }],
+      });
+      resolveAccept({ ...pendingReq, status: 'accepted' });
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadMyRidesMock).toHaveBeenCalledTimes(2);
+      const rideCard = fixture.nativeElement.querySelector(
+        '[data-testid="ride-card-open"]',
+      ) as HTMLElement;
+      expect(rideCard.textContent).toContain('1/4');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="driver-request-item-req-p1"]'),
+      ).toBeNull();
+    });
+
+    it('recusa solicitação pendente com loading por ação e mantém vagas inalteradas (CA4, CA13)', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p2', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+        passenger: { id: 'p-2', name: 'Lucas Lima', gender: 'male' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-1': [pendingReq] });
+
+      let resolveReject!: (value: DriverRideRequest) => void;
+      rejectRequestMock.mockImplementation(
+        () =>
+          new Promise<DriverRideRequest>((resolve) => {
+            resolveReject = resolve;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const acceptBtn = fixture.nativeElement.querySelector(
+        '[data-testid="accept-request-btn"]',
+      ) as HTMLButtonElement;
+      const rejectBtn = fixture.nativeElement.querySelector(
+        '[data-testid="reject-request-btn"]',
+      ) as HTMLButtonElement;
+
+      rejectBtn.click();
+      fixture.detectChanges();
+
+      expect(rejectBtn.disabled).toBe(true);
+      expect(acceptBtn.disabled).toBe(true);
+      expect(rejectBtn.textContent).toContain('Recusando...');
+
+      rejectBtn.click();
+      expect(rejectRequestMock).toHaveBeenCalledTimes(1);
+      expect(rejectRequestMock).toHaveBeenCalledWith('req-p2', openRide);
+
+      driverRequestsByRideSignal.set({
+        'ride-open-1': [{ ...pendingReq, status: 'rejected' }],
+      });
+      resolveReject({ ...pendingReq, status: 'rejected' });
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const rideCard = fixture.nativeElement.querySelector(
+        '[data-testid="ride-card-open"]',
+      ) as HTMLElement;
+      expect(rideCard.textContent).toContain('2/4');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="driver-request-item-req-p2"]'),
+      ).toBeNull();
+    });
+
+    it('exibe mensagem de vagas esgotadas e recarrega dados da carona em disputa simultânea (CA12)', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 1, total_seats: 4 });
+      const reloadedRide = makeRide('ride-open-1', { available_seats: 0, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p3', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+        passenger: { id: 'p-3', name: 'Beatriz Alves', gender: 'female' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-1': [pendingReq] });
+
+      acceptRequestMock.mockRejectedValue(
+        new Error('Esta carona não possui mais vagas disponíveis'),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      loadMyRidesMock.mockImplementation(async () => {
+        myRidesSignal.set([reloadedRide]);
+        openRidesSignal.set([reloadedRide]);
+        return [reloadedRide];
+      });
+      loadDriverRequestsMock.mockClear();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="accept-request-btn"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const errorAlert = fixture.nativeElement.querySelector(
+        '[data-testid="driver-action-error"]',
+      ) as HTMLElement;
+      expect(errorAlert).toBeTruthy();
+      expect(errorAlert.textContent).toContain('Esta carona não possui mais vagas disponíveis');
+      expect(loadMyRidesMock).toHaveBeenCalledTimes(2);
+      expect(loadDriverRequestsMock).toHaveBeenCalledWith(reloadedRide);
+      const rideCard = fixture.nativeElement.querySelector(
+        '[data-testid="ride-card-open"]',
+      ) as HTMLElement;
+      expect(rideCard.textContent).toContain('0/4');
+    });
+
+    it('preserva estado anterior e exibe erro em falha de rede ao aceitar ou recusar (CA13)', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p4', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+        passenger: { id: 'p-4', name: 'Rafael Costa', gender: 'male' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-1': [pendingReq] });
+
+      rejectRequestMock.mockRejectedValue(
+        new Error('Não foi possível recusar a solicitação. Tente novamente.'),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="reject-request-btn"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const errorAlert = fixture.nativeElement.querySelector(
+        '[data-testid="driver-action-error"]',
+      ) as HTMLElement;
+      expect(errorAlert).toBeTruthy();
+      expect(errorAlert.textContent).toContain(
+        'Não foi possível recusar a solicitação. Tente novamente.',
+      );
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="driver-request-item-req-p4"]'),
+      ).toBeTruthy();
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="reject-request-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+    });
+
+    it('não exibe erro falso quando ação do motorista falha com SessionExpiredError (CA13)', async () => {
+      const openRide = makeRide('ride-open-1', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const pendingReq = makeDriverRequest('req-p5', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-1': [pendingReq] });
+      acceptRequestMock.mockRejectedValue(new SessionExpiredError());
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="accept-request-btn"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="driver-action-error"]'),
       ).toBeNull();
     });
   });
