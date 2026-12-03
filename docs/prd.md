@@ -223,7 +223,7 @@
 
 ---
 
-### US09 — Detalhe de Carona e Página Não Encontrada · `Must Have` · `S` · Status: `Done`
+### US09 — Detalhe de Carona e Página Não Encontrada · `Should Have` · `S` · Status: `Done`
 
 **Como** Usuário autenticado,
 **eu quero** visualizar os detalhes completos de uma carona específica (oferecida ou disponível/solicitada) e ser direcionado a uma página de não encontrada caso a carona ou rota não exista,
@@ -236,6 +236,22 @@
 - [x] **Dado** que digito ou acesso qualquer endereço inválido que não corresponde a nenhuma rota da aplicação (ex.: /qualquer-coisa), **quando** o roteador avalia as rotas, **então** o sistema exibe a página de "Página não encontrada" com um link ou botão para voltar à página inicial.
 
 **Regras relacionadas:** RN06, RN10
+
+---
+
+### US10 — Aviso de Modo Offline e Indisponibilidade de Ações sem Rede · `Must Have` · `M` · Status: `Ready`
+
+**Como** Usuário autenticado,
+**eu quero** visualizar um aviso claro quando meu dispositivo perder a conexão com a internet e ter as ações que dependem do servidor temporariamente desabilitadas com uma explicação,
+**para que** eu saiba que estou sem rede e consiga consultar as informações já carregadas em cache (como minha última carona confirmada e o PIN de embarque) sem tentar executar operações que falhariam.
+
+**Critérios de aceite:**
+
+- [ ] **Dado** que estou usando a aplicação e o dispositivo fica sem conexão com a internet, **quando** o sistema detecta a perda de rede, **então** um banner fixo no topo exibe o aviso "Você está offline" enquanto o conteúdo já carregado em tela ou cache permanece visível.
+- [ ] **Dado** que o dispositivo está em modo offline, **quando** visualizo telas com ações que dependem de comunicação com o servidor (como publicar carona, solicitar reserva, gerenciar pedidos, validar PIN, iniciar ou finalizar viagem, salvar rotas ou cadastrar veículos), **então** os respectivos botões de ação ficam temporariamente desabilitados acompanhados de uma explicação de indisponibilidade sem internet.
+- [ ] **Dado** que o aviso de modo offline está ativo, **quando** a conexão com a internet é restabelecida, **então** o banner é removido automaticamente e os botões de ação voltam ao estado normal de operação.
+
+**Regras relacionadas:** RNF04
 
 ---
 
