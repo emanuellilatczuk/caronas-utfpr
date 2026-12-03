@@ -14,12 +14,15 @@ describe('RideRequestService', () => {
   let service: RideRequestService;
   let httpTesting: HttpTestingController;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
+  const requestsUrl = `${environment.supabaseUrl}/rest/v1/ride_requests`;
+  const validatePinRpcUrl = `${environment.supabaseUrl}/rest/v1/rpc/validate_boarding_pin`;
+
   let notificationServiceMock: {
     notifyRequestReceived: ReturnType<typeof vi.fn>;
+    notifyRequestRejected: ReturnType<typeof vi.fn>;
     notifyRequestExpired: ReturnType<typeof vi.fn>;
+    notifyBookingCancelled: ReturnType<typeof vi.fn>;
   };
-
-  const requestsUrl = `${environment.supabaseUrl}/rest/v1/ride_requests`;
 
   const passengerUser: User = {
     id: 'passenger-1',
@@ -59,12 +62,30 @@ describe('RideRequestService', () => {
         read_at: null,
         created_at: '2026-12-05T12:00:00.000Z',
       }),
+      notifyRequestRejected: vi.fn().mockResolvedValue({
+        id: 'notif-rejected',
+        user_id: 'passenger-1',
+        ride_id: 'ride-1',
+        type: 'request_rejected',
+        message: 'Sua solicitação foi recusada',
+        read_at: null,
+        created_at: '2026-12-05T12:00:00.000Z',
+      }),
       notifyRequestExpired: vi.fn().mockResolvedValue({
         id: 'notif-2',
         user_id: 'passenger-1',
         ride_id: 'ride-1',
         type: 'request_expired',
         message: 'Sua solicitação expirou',
+        read_at: null,
+        created_at: '2026-12-05T12:00:00.000Z',
+      }),
+      notifyBookingCancelled: vi.fn().mockResolvedValue({
+        id: 'notif-cancelled',
+        user_id: 'driver-1',
+        ride_id: 'ride-1',
+        type: 'booking_cancelled',
+        message: 'Ana Paula cancelou a reserva',
         read_at: null,
         created_at: '2026-12-05T12:00:00.000Z',
       }),
@@ -320,6 +341,375 @@ describe('RideRequestService', () => {
         'passenger-2',
       );
       expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('expired');
+    });
+  });
+
+  describe('acceptRequest (CA3, CA12, CA13)', () => {
+    it('faz PATCH para accepted, atualiza driverRequestsByRide após confirmação e retorna a solicitação', async () => {
+      const driverUser: User = {
+        ...passengerUser,
+        id: 'driver-1',
+        name: 'Carlos Motorista',
+      };
+      currentUserSignal.set(driverUser);
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'pending',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+          passenger: { id: 'passenger-1', name: 'Ana Paula', gender: 'female' },
+        },
+      ]);
+      await loadPromise;
+
+      const acceptPromise = service.acceptRequest('req-1', sampleRide);
+
+      // Sem atualização otimista antes da resposta do servidor
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('pending');
+
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      expect(patchReq.request.params.get('id')).toBe('eq.req-1');
+      expect(patchReq.request.headers.get('Prefer')).toBe('return=representation');
+      expect(patchReq.request.body).toEqual({ status: 'accepted' });
+
+      const acceptedRow = {
+        id: 'req-1',
+        ride_id: 'ride-1',
+        passenger_id: 'passenger-1',
+        status: 'accepted',
+        expires_at: '2026-12-05T18:00:00.000Z',
+        created_at: '2026-12-05T11:00:00.000Z',
+        validated_at: null,
+      };
+      patchReq.flush([acceptedRow]);
+
+      const result = await acceptPromise;
+      expect(result).toEqual(acceptedRow);
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('accepted');
+    });
+
+    it('mapeia erro de última vaga disputada do banco para "Esta carona não possui mais vagas disponíveis" e preserva estado (CA12)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'pending',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+      await loadPromise;
+
+      const acceptPromise = service.acceptRequest('req-1', sampleRide);
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      patchReq.flush(
+        { code: 'P0001', message: 'Esta carona não possui mais vagas disponíveis' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      await expect(acceptPromise).rejects.toThrow('Esta carona não possui mais vagas disponíveis');
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('pending');
+    });
+
+    it('também mapeia erro de última vaga em createRequest para "Esta carona não possui mais vagas disponíveis" (CA12)', async () => {
+      const promise = service.createRequest(sampleRide);
+      const req = httpTesting.expectOne(requestsUrl);
+      req.flush(
+        { code: 'P0001', message: 'Esta carona não possui mais vagas disponíveis' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      await expect(promise).rejects.toThrow('Esta carona não possui mais vagas disponíveis');
+      expect(notificationServiceMock.notifyRequestReceived).not.toHaveBeenCalled();
+    });
+
+    it('lança SessionExpiredError em HTTP 401 ao aceitar sem alterar estado (CA13)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+      const acceptPromise = service.acceptRequest('req-1', sampleRide);
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      patchReq.flush({ message: 'JWT expired' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(acceptPromise).rejects.toBeInstanceOf(SessionExpiredError);
+    });
+  });
+
+  describe('rejectRequest (CA4, CA13)', () => {
+    it('faz PATCH para rejected, envia notificação request_rejected e atualiza driverRequestsByRide após confirmação', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'pending',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+      await loadPromise;
+
+      const rejectPromise = service.rejectRequest('req-1', sampleRide);
+
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('pending');
+
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      expect(patchReq.request.params.get('id')).toBe('eq.req-1');
+      expect(patchReq.request.body).toEqual({ status: 'rejected' });
+      patchReq.flush([
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'rejected',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+
+      const result = await rejectPromise;
+      expect(result.status).toBe('rejected');
+      expect(notificationServiceMock.notifyRequestRejected).toHaveBeenCalledWith(
+        sampleRide,
+        'passenger-1',
+      );
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('rejected');
+    });
+
+    it('preserva estado e não notifica em falha de rede ao recusar (CA13)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'pending',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+      await loadPromise;
+
+      const rejectPromise = service.rejectRequest('req-1', sampleRide);
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      patchReq.error(new ProgressEvent('error'));
+
+      await expect(rejectPromise).rejects.toThrow('Não foi possível recusar a solicitação. Tente novamente.');
+      expect(notificationServiceMock.notifyRequestRejected).not.toHaveBeenCalled();
+      expect(service.driverRequestsByRide()['ride-1'][0].status).toBe('pending');
+    });
+  });
+
+  describe('cancelRequest (CA9, CA10, CA13)', () => {
+    it('cancela solicitação pending sem enviar notificação booking_cancelled (CA9)', async () => {
+      const loadPromise = service.loadPassengerRequests();
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-pending',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'pending',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+          ride: sampleRide,
+          pin: null,
+        },
+      ]);
+      await loadPromise;
+
+      const pendingReq = service.passengerRequests()[0];
+      const cancelPromise = service.cancelRequest(pendingReq);
+
+      expect(service.passengerRequests()[0].status).toBe('pending');
+
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      expect(patchReq.request.params.get('id')).toBe('eq.req-pending');
+      expect(patchReq.request.body).toEqual({ status: 'cancelled' });
+      patchReq.flush([
+        {
+          id: 'req-pending',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'cancelled',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+
+      const result = await cancelPromise;
+      expect(result.status).toBe('cancelled');
+      expect(notificationServiceMock.notifyBookingCancelled).not.toHaveBeenCalled();
+      expect(service.passengerRequests()[0].status).toBe('cancelled');
+    });
+
+    it('cancela reserva accepted e envia notificação booking_cancelled ao motorista (CA10)', async () => {
+      const loadPromise = service.loadPassengerRequests();
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-accepted',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+          ride: sampleRide,
+          pin: {
+            request_id: 'req-accepted',
+            passenger_id: 'passenger-1',
+            pin_code: '1234',
+            created_at: '2026-12-05T11:30:00.000Z',
+          },
+        },
+      ]);
+      await loadPromise;
+
+      const acceptedReq = service.passengerRequests()[0];
+      const cancelPromise = service.cancelRequest(acceptedReq);
+
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      expect(patchReq.request.body).toEqual({ status: 'cancelled' });
+      patchReq.flush([
+        {
+          id: 'req-accepted',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'cancelled',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+
+      const result = await cancelPromise;
+      expect(result.status).toBe('cancelled');
+      expect(notificationServiceMock.notifyBookingCancelled).toHaveBeenCalledWith(
+        sampleRide,
+        'Ana Paula',
+      );
+      expect(service.passengerRequests()[0].status).toBe('cancelled');
+    });
+
+    it('preserva estado e lança SessionExpiredError em 401 ao cancelar (CA13)', async () => {
+      const loadPromise = service.loadPassengerRequests();
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-accepted',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+          ride: sampleRide,
+          pin: null,
+        },
+      ]);
+      await loadPromise;
+
+      const cancelPromise = service.cancelRequest(service.passengerRequests()[0]);
+      const patchReq = httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'PATCH');
+      patchReq.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(cancelPromise).rejects.toBeInstanceOf(SessionExpiredError);
+      expect(notificationServiceMock.notifyBookingCancelled).not.toHaveBeenCalled();
+      expect(service.passengerRequests()[0].status).toBe('accepted');
+    });
+  });
+
+  describe('validateBoardingPin (CA5, CA6, CA13)', () => {
+    it('chama RPC validate_boarding_pin e marca validated_at no signal quando retorna true (CA5)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-accepted',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+      await loadPromise;
+
+      const validatePromise = service.validateBoardingPin('req-accepted', 'ride-1', '4829');
+
+      expect(service.driverRequestsByRide()['ride-1'][0].validated_at).toBeNull();
+
+      const rpcReq = httpTesting.expectOne(validatePinRpcUrl);
+      expect(rpcReq.request.method).toBe('POST');
+      expect(rpcReq.request.body).toEqual({
+        p_request_id: 'req-accepted',
+        p_pin: '4829',
+      });
+      rpcReq.flush(true);
+
+      const isValid = await validatePromise;
+      expect(isValid).toBe(true);
+      expect(service.driverRequestsByRide()['ride-1'][0].validated_at).toBeTruthy();
+    });
+
+    it('retorna false e mantém validated_at nulo quando RPC retorna false (CA6)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-accepted',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-05T18:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          validated_at: null,
+        },
+      ]);
+      await loadPromise;
+
+      const validatePromise = service.validateBoardingPin('req-accepted', 'ride-1', '0000');
+      const rpcReq = httpTesting.expectOne(validatePinRpcUrl);
+      rpcReq.flush(false);
+
+      const isValid = await validatePromise;
+      expect(isValid).toBe(false);
+      expect(service.driverRequestsByRide()['ride-1'][0].validated_at).toBeNull();
+    });
+
+    it('lança SessionExpiredError em HTTP 401 e erro amigável em falha de rede (CA13)', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const promise401 = service.validateBoardingPin('req-accepted', 'ride-1', '4829');
+      httpTesting
+        .expectOne(validatePinRpcUrl)
+        .flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+      await expect(promise401).rejects.toBeInstanceOf(SessionExpiredError);
+
+      const promiseNet = service.validateBoardingPin('req-accepted', 'ride-1', '4829');
+      httpTesting.expectOne(validatePinRpcUrl).error(new ProgressEvent('error'));
+      await expect(promiseNet).rejects.toThrow(
+        'Não foi possível validar o PIN. Tente novamente.',
+      );
     });
   });
 });

@@ -18,6 +18,11 @@ const HOUR_MS = 60 * MINUTE_MS;
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
 const CREATE_REQUEST_ERROR_MESSAGE = 'Não foi possível solicitar a carona. Tente novamente.';
 const LOAD_REQUESTS_ERROR_MESSAGE = 'Não foi possível carregar as solicitações. Tente novamente.';
+const ACCEPT_REQUEST_ERROR_MESSAGE = 'Não foi possível aceitar a solicitação. Tente novamente.';
+const REJECT_REQUEST_ERROR_MESSAGE = 'Não foi possível recusar a solicitação. Tente novamente.';
+const CANCEL_REQUEST_ERROR_MESSAGE = 'Não foi possível cancelar a solicitação. Tente novamente.';
+const VALIDATE_PIN_ERROR_MESSAGE = 'Não foi possível validar o PIN. Tente novamente.';
+const NO_SEATS_AVAILABLE_MESSAGE = 'Esta carona não possui mais vagas disponíveis';
 
 export function calculateRequestExpiresAt(departureTime: string, now = new Date()): string {
   const departureMs = new Date(departureTime).getTime();
@@ -138,6 +143,117 @@ export class RideRequestService {
     }
   }
 
+  async acceptRequest(requestId: string, ride: Ride): Promise<RideRequest> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    try {
+      const updated = await this.patchRequestStatus(requestId, 'accepted');
+      this.updateDriverRequestInSignal(ride.id, requestId, { ...updated, status: 'accepted' });
+      return updated;
+    } catch (error) {
+      throw mapRequestHttpError(error, ACCEPT_REQUEST_ERROR_MESSAGE);
+    }
+  }
+
+  async rejectRequest(requestId: string, ride: Ride): Promise<RideRequest> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    try {
+      const updated = await this.patchRequestStatus(requestId, 'rejected');
+      await this.notificationService.notifyRequestRejected(ride, updated.passenger_id);
+      this.updateDriverRequestInSignal(ride.id, requestId, { ...updated, status: 'rejected' });
+      return updated;
+    } catch (error) {
+      throw mapRequestHttpError(error, REJECT_REQUEST_ERROR_MESSAGE);
+    }
+  }
+
+  async cancelRequest(request: PassengerRideRequest): Promise<RideRequest> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    try {
+      const updated = await this.patchRequestStatus(request.id, 'cancelled');
+      if (request.status === 'accepted' && request.ride) {
+        await this.notificationService.notifyBookingCancelled(request.ride, user.name);
+      }
+      this.passengerRequestsSignal.update((current) =>
+        current.map((item) =>
+          item.id === request.id ? { ...item, ...updated, status: 'cancelled' } : item,
+        ),
+      );
+      return updated;
+    } catch (error) {
+      throw mapRequestHttpError(error, CANCEL_REQUEST_ERROR_MESSAGE);
+    }
+  }
+
+  async validateBoardingPin(requestId: string, rideId: string, pin: string): Promise<boolean> {
+    const user = this.authService.currentUser();
+    if (!user) {
+      throw new Error(UNAUTHENTICATED_MESSAGE);
+    }
+
+    try {
+      const isValid = await firstValueFrom(
+        this.http.post<boolean>(`${this.restUrl}/rpc/validate_boarding_pin`, {
+          p_request_id: requestId,
+          p_pin: pin,
+        }),
+      );
+      if (isValid) {
+        this.updateDriverRequestInSignal(rideId, requestId, {
+          validated_at: new Date().toISOString(),
+        });
+      }
+      return isValid;
+    } catch (error) {
+      throw mapRequestHttpError(error, VALIDATE_PIN_ERROR_MESSAGE);
+    }
+  }
+
+  private async patchRequestStatus(
+    requestId: string,
+    status: RideRequest['status'],
+  ): Promise<RideRequest> {
+    const rows = await firstValueFrom(
+      this.http.patch<RideRequest[]>(
+        `${this.restUrl}/ride_requests`,
+        { status },
+        {
+          params: { id: `eq.${requestId}` },
+          headers: { Prefer: 'return=representation' },
+        },
+      ),
+    );
+    return rows[0];
+  }
+
+  private updateDriverRequestInSignal(
+    rideId: string,
+    requestId: string,
+    patch: Partial<DriverRideRequest>,
+  ): void {
+    this.driverRequestsByRideSignal.update((current) => {
+      const list = current[rideId];
+      if (!list) {
+        return current;
+      }
+      return {
+        ...current,
+        [rideId]: list.map((item) => (item.id === requestId ? { ...item, ...patch } : item)),
+      };
+    });
+  }
+
   private async expireOverdueRequests<T extends RideRequest>(
     requests: T[],
     getRide: (request: T) => Ride | undefined,
@@ -149,16 +265,7 @@ export class RideRequestService {
           return request;
         }
 
-        await firstValueFrom(
-          this.http.patch<RideRequest[]>(
-            `${this.restUrl}/ride_requests`,
-            { status: 'expired' },
-            {
-              params: { id: `eq.${request.id}` },
-              headers: { Prefer: 'return=representation' },
-            },
-          ),
-        );
+        await this.patchRequestStatus(request.id, 'expired');
 
         const ride = getRide(request);
         if (ride) {
@@ -193,8 +300,31 @@ function isExpiredPendingRequest(request: RideRequest, nowMs: number): boolean {
 }
 
 function mapRequestHttpError(error: unknown, fallbackMessage: string): Error {
-  if (error instanceof HttpErrorResponse && error.status === 401) {
-    return new SessionExpiredError({ cause: error });
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 401) {
+      return new SessionExpiredError({ cause: error });
+    }
+    const serverMessage = extractHttpErrorMessage(error);
+    if (
+      serverMessage.includes(NO_SEATS_AVAILABLE_MESSAGE) ||
+      serverMessage.includes('available_seats')
+    ) {
+      return new Error(NO_SEATS_AVAILABLE_MESSAGE, { cause: error });
+    }
   }
   return new Error(fallbackMessage, { cause: error });
+}
+
+function extractHttpErrorMessage(error: HttpErrorResponse): string {
+  const payload = error.error;
+  if (typeof payload === 'string') {
+    return payload;
+  }
+  if (payload && typeof payload === 'object') {
+    const record = payload as Record<string, unknown>;
+    return [record['message'], record['details'], record['hint']]
+      .filter((value): value is string => typeof value === 'string')
+      .join(' ');
+  }
+  return error.message ?? '';
 }

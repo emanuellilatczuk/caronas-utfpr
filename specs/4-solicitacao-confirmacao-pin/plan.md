@@ -26,7 +26,7 @@
   - Teste primeiro: `notification.service.spec.ts` e `ride-request.service.spec.ts` provando o cálculo de `expires_at` nas 4 faixas da RN22 (`>48h`, `12h–48h`, `2h–12h`, `<2h`), criação de solicitação `pending` com envio de `request_received`, e expiração automática para `expired` com `request_expired` ao carregar solicitações vencidas.
   - Arquivos previstos: `apps/web/src/app/core/models/ride-request.model.ts`, `apps/web/src/app/core/services/notification.service.ts`, `apps/web/src/app/core/services/notification.service.spec.ts`, `apps/web/src/app/core/services/ride-request.service.ts`, `apps/web/src/app/core/services/ride-request.service.spec.ts`
 
-- [ ] **Tarefa 2 — Implementar aceite, recusa, cancelamento, validação de PIN e transições da carona nos services**
+- [x] **Tarefa 2 — Implementar aceite, recusa, cancelamento, validação de PIN e transições da carona nos services**
   - Cobre: CA3, CA4, CA5, CA6, CA7, CA8, CA9, CA10, CA12, CA13
   - Teste primeiro: `ride-request.service.spec.ts` e `ride.service.spec.ts` provando aceite (`accepted`), recusa (`rejected` + `request_rejected`), cancelamento `pending` vs `accepted` (`booking_cancelled`), RPC `validate_boarding_pin` (sucesso e falha), erro de última vaga disputada (`"Esta carona não possui mais vagas disponíveis"`), `startRide` (`in_progress`), `completeRide` (`completed`) e tratamento de falhas de rede/sessão.
   - Arquivos previstos: `apps/web/src/app/core/services/ride-request.service.ts`, `apps/web/src/app/core/services/ride-request.service.spec.ts`, `apps/web/src/app/core/services/ride.service.ts`, `apps/web/src/app/core/services/ride.service.spec.ts`
