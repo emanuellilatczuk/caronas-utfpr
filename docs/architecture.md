@@ -400,7 +400,7 @@ erDiagram
 | `auth` | `/register` | `guestGuard` | `AuthService` | US01 |
 | `rides` | `/home` (busca e feed de caronas) | `authGuard` | `RideService` | US03, US04 |
 | `rides` | `/rides/new` (ofertar carona; aviso inline caso não tenha veículo — CA10) | `authGuard` | `RideService` | US03 |
-| `rides` | `/rides/:id` (detalhes da carona) | `authGuard` | `RideService`, `RideRequestService` | US04, US05 |
+| `rides` | `/rides/:id` (detalhes da carona, com `rideDetailResolver`) | `authGuard` | `RideService`, `RideRequestService` | US04, US05, US09 |
 | `rides` | `/rides` (aba Caronas: "Como passageiro" e "Como motorista", por status) | `authGuard` | `RideService`, `RideRequestService` | US03, US05 |
 | `rides` | `/history` (histórico de caronas concluídas e canceladas) | `authGuard` | `RideService` | US03, US07 |
 | `rides` | `/rides/:id/boarding` (embarque: passageiro vê o PIN; motorista digita o PIN) | `authGuard` | `RideRequestService` | US05 |
@@ -409,6 +409,7 @@ erDiagram
 | `vehicles` | `/profile/vehicles` (gestão de veículos) | `authGuard` | `VehicleService` | US02 |
 | `saved-routes` | `/saved-routes` (rotas salvas) | `authGuard` | `SavedRouteService` | US06 |
 | `profile` | `/profile` (dados do usuário, nota média e menu) | `authGuard` | `UserService`, `ReviewService` | US01, US07 |
+| `shared` | `/not-found` e `**` (página não encontrada) | Pública (sem guard) | — | US09 |
 
 > `/history` e `/rides/:id/review` pertencem à US07 (`Draft`): as rotas ficam reservadas aqui e as telas serão especificadas quando a história virar `Ready`.
 
@@ -421,6 +422,7 @@ erDiagram
 | 2026-10-10 | 1.0.0 | Versão inicial gerada via `/utf-architecture` cobrindo stack Angular 20+, Zoneless, Tailwind CSS, json-server / Supabase, modelos ER em Mermaid, testes e mapa de rotas. |
 | 2026-10-29 | 1.1.0 | Revisão cruzada da Entrega 1: `vehicles.seats`; `ride_requests.expires_at` e status `expired`; entidade `notifications` e regra de expiração; `role` removido de `users` (Motorista derivado do veículo); nota média calculada; features `profile`, `reviews` e `notifications`; novas rotas (Caronas, histórico, embarque, avaliação, notificações). |
 | 2026-12-01 | 1.2.0 | Entrega 3, troca do json-server pelo Supabase: dados pela REST do Supabase com o `HttpClient` e SDK só para login (§2, §2.1); `supabase/schema.sql` na estrutura (§3); `users` espelha `auth.users`; `phone` sai de `users`; PIN movido para `ride_request_pins`; coluna dona marcada no ER (§5.2); regras por linha em português (§5.4). |
+| 2026-12-03 | 1.2.1 | Consolidação das rotas `/rides/:id` (com `rideDetailResolver`) e `/not-found` / `**` na seção §6 após implementação da US09 (#32). |
 
 ---
 
