@@ -1,6 +1,6 @@
 ---
 issue: 36
-status: rascunho   # rascunho | aprovada
+status: aprovada
 ---
 
 # US10 — Aviso de Modo Offline e Indisponibilidade de Ações sem Rede
