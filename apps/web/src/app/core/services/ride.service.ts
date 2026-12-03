@@ -202,6 +202,46 @@ export class RideService {
     );
   }
 
+  async getRideById(id: string): Promise<Ride | null> {
+    try {
+      const rows = await firstValueFrom(
+        this.http.get<Ride[]>(`${this.restUrl}/rides`, {
+          params: { id: `eq.${id}`, select: '*' },
+        }),
+      );
+      const ride = rows[0];
+      if (!ride) {
+        return null;
+      }
+
+      const { users, vehicles, reviews } = await firstValueFrom(
+        forkJoin({
+          users: this.http.get<User[]>(`${this.restUrl}/users`, {
+            params: { id: `eq.${ride.driver_id}`, select: '*' },
+          }),
+          vehicles: this.http.get<RideVehicle[]>(`${this.restUrl}/vehicles`, {
+            params: { id: `eq.${ride.vehicle_id}`, select: 'id,brand_model,color' },
+          }),
+          reviews: this.http.get<RideReview[]>(`${this.restUrl}/reviews`, {
+            params: { reviewed_id: `eq.${ride.driver_id}`, select: '*' },
+          }),
+        }),
+      );
+
+      return hydrateRides([ride], users, vehicles, reviews)[0];
+    } catch (error: unknown) {
+      if (error instanceof HttpErrorResponse) {
+        if (error.status === 404) {
+          return null;
+        }
+        if (error.status === 401) {
+          throw new SessionExpiredError({ cause: error });
+        }
+      }
+      throw error;
+    }
+  }
+
   async getRides(): Promise<Ride[]> {
     const { rides, users, vehicles, reviews } = await firstValueFrom(
       forkJoin({
@@ -215,38 +255,8 @@ export class RideService {
         }),
       }),
     );
-    const ratingsByDriver = new Map<string, number[]>();
-    reviews.forEach(({ reviewed_id, rating }) => {
-      const ratings = ratingsByDriver.get(reviewed_id) ?? [];
-      ratings.push(rating);
-      ratingsByDriver.set(reviewed_id, ratings);
-    });
-    const drivers = new Map<string, RideDriver>(
-      users.map((user) => {
-        const ratings = ratingsByDriver.get(user.id) ?? [];
-        return [
-          user.id,
-          {
-            id: user.id,
-            name: user.name,
-            gender: user.gender,
-            avatar_url: user.avatar_url,
-            ...(ratings.length > 0
-              ? {
-                  average_rating: ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length,
-                }
-              : {}),
-          },
-        ];
-      }),
-    );
-    const vehicleById = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
 
-    return rides.map((ride) => ({
-      ...ride,
-      driver: drivers.get(ride.driver_id),
-      vehicle: vehicleById.get(ride.vehicle_id),
-    }));
+    return hydrateRides(rides, users, vehicles, reviews);
   }
 
   async searchRides(criteria: RideSearchCriteria): Promise<Ride[]> {
@@ -312,4 +322,55 @@ function mapRideHttpError(error: unknown, fallbackMessage: string): Error {
   }
 
   return new Error(fallbackMessage, { cause: error });
+}
+
+function hydrateRides(
+  rides: Ride[],
+  users: User[],
+  vehicles: RideVehicle[],
+  reviews: RideReview[],
+): Ride[] {
+  const ratingsByDriver = new Map<string, number[]>();
+  reviews.forEach(({ reviewed_id, rating }) => {
+    const ratings = ratingsByDriver.get(reviewed_id) ?? [];
+    ratings.push(rating);
+    ratingsByDriver.set(reviewed_id, ratings);
+  });
+
+  const drivers = new Map<string, RideDriver>(
+    users.map((user) => {
+      const ratings = ratingsByDriver.get(user.id) ?? [];
+      return [
+        user.id,
+        {
+          id: user.id,
+          name: user.name,
+          gender: user.gender,
+          avatar_url: user.avatar_url,
+          ...(ratings.length > 0
+            ? {
+                average_rating: ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length,
+              }
+            : {}),
+        },
+      ];
+    }),
+  );
+
+  const vehicleById = new Map<string, RideVehicle>(
+    vehicles.map((vehicle) => [
+      vehicle.id,
+      {
+        id: vehicle.id,
+        brand_model: vehicle.brand_model,
+        color: vehicle.color,
+      },
+    ]),
+  );
+
+  return rides.map((ride) => ({
+    ...ride,
+    driver: drivers.get(ride.driver_id),
+    vehicle: vehicleById.get(ride.vehicle_id),
+  }));
 }

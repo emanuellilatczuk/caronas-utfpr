@@ -24,7 +24,7 @@
   - Teste primeiro: Teste unitário de `NotFoundComponent` validando a exibição da mensagem de página não encontrada e o link/botão para `/home`, além de teste de roteamento garantindo que endereços inválidos (ex.: `/qualquer-coisa`) renderizam `NotFoundComponent` publicamente e que navegar para `/home` sem sessão redireciona para `/login`.
   - Arquivos previstos: `apps/web/src/app/shared/pages/not-found/not-found.component.ts`, `apps/web/src/app/shared/pages/not-found/not-found.component.html`, `apps/web/src/app/shared/pages/not-found/not-found.component.spec.ts`, `apps/web/src/app/app.routes.ts`
 
-- [ ] **Tarefa 2 — Adicionar busca de carona por ID no RideService**
+- [x] **Tarefa 2 — Adicionar busca de carona por ID no RideService**
   - Cobre: CA1, CA3, CA6, CA7
   - Teste primeiro: Testes em `ride.service.spec.ts` provando que `getRideById(id)` retorna `Ride` com `driver` e `vehicle` quando encontrado; retorna `null` quando inexistente ou HTTP 404; lança `SessionExpiredError` em HTTP 401; e propaga erro em falha de rede ou HTTP 500.
   - Arquivos previstos: `apps/web/src/app/core/services/ride.service.ts`, `apps/web/src/app/core/services/ride.service.spec.ts`
