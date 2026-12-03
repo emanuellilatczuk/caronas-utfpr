@@ -18,7 +18,7 @@
   - Teste primeiro: `network-status.service.spec.ts` deve falhar antes da implementação ao validar o valor inicial a partir de `navigator.onLine`, a mudança para offline ao disparar o evento `offline` em `window` e o retorno automático para online no evento `online`.
   - Arquivos previstos: `apps/web/src/app/core/services/network-status.service.ts`, `apps/web/src/app/core/services/network-status.service.spec.ts`
 
-- [ ] **Tarefa 2 — Criar `OfflineBannerComponent` e integrá-lo ao shell raiz `app.html`**
+- [x] **Tarefa 2 — Criar `OfflineBannerComponent` e integrá-lo ao shell raiz `app.html`**
   - Cobre: CA1, CA3, CA6
   - Teste primeiro: `offline-banner.component.spec.ts` e `app.spec.ts` devem falhar antes da implementação ao exigir a exibição do banner fixo `"Você está offline"` quando `isOffline()` for `true` (inclusive na inicialização offline) e a remoção automática quando voltar a `false`.
   - Arquivos previstos: `apps/web/src/app/shared/components/offline-banner/offline-banner.component.ts`, `apps/web/src/app/shared/components/offline-banner/offline-banner.component.html`, `apps/web/src/app/shared/components/offline-banner/offline-banner.component.spec.ts`, `apps/web/src/app/app.ts`, `apps/web/src/app/app.html`, `apps/web/src/app/app.spec.ts`
