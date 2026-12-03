@@ -96,6 +96,11 @@ export class HomeComponent implements OnInit {
     }
   }
 
+  async logout(): Promise<void> {
+    await this.authService.logout();
+    await this.router.navigateByUrl('/login');
+  }
+
   isDriverOf(ride: Ride): boolean {
     return this.currentUser()?.id === ride.driver_id;
   }
@@ -192,10 +197,5 @@ export class HomeComponent implements OnInit {
     void this.router.navigate(['/profile/saved-routes'], {
       queryParams: { origin, destination, time },
     });
-  }
-
-  logout(): void {
-    this.authService.logout();
-    this.router.navigateByUrl('/login');
   }
 }
