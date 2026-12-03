@@ -1,6 +1,6 @@
 ---
 issue: 4
-status: rascunho   # rascunho | aprovada
+status: aprovada
 ---
 
 # US05 — Solicitação, Confirmação e Validação de Embarque via PIN
