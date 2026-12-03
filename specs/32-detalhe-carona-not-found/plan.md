@@ -29,7 +29,7 @@
   - Teste primeiro: Testes em `ride.service.spec.ts` provando que `getRideById(id)` retorna `Ride` com `driver` e `vehicle` quando encontrado; retorna `null` quando inexistente ou HTTP 404; lança `SessionExpiredError` em HTTP 401; e propaga erro em falha de rede ou HTTP 500.
   - Arquivos previstos: `apps/web/src/app/core/services/ride.service.ts`, `apps/web/src/app/core/services/ride.service.spec.ts`
 
-- [ ] **Tarefa 3 — Implementar resolver de detalhes da carona com proteção RN08 e fallback de erro**
+- [x] **Tarefa 3 — Implementar resolver de detalhes da carona com proteção RN08 e fallback de erro**
   - Cobre: CA1, CA2, CA3, CA6, CA7
   - Teste primeiro: Testes em `ride-detail.resolver.spec.ts` provando que `rideDetailResolver` retorna `{ status: 'loaded', ride }` para carona válida; redireciona para `/not-found` quando a carona não existe (`null`) ou quando `women_only: true` e o usuário não é do gênero feminino (RN08); redireciona para `/login` em `SessionExpiredError`; e retorna `{ status: 'error', rideId }` em falha de rede/500.
   - Arquivos previstos: `apps/web/src/app/features/rides/resolvers/ride-detail.resolver.ts`, `apps/web/src/app/features/rides/resolvers/ride-detail.resolver.spec.ts`, `apps/web/src/app/app.routes.ts`
