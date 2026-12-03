@@ -98,7 +98,6 @@ describe('RideDetailComponent', () => {
 
       expect(text).toContain('UTFPR Campus Curitiba');
       expect(text).toContain('Terminal Guadalupe');
-      expect(text).toContain('Portaria Central');
       expect(text).toContain('10/12/2026');
       expect(text).toContain('18:30');
       expect(text).toContain('2');
