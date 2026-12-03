@@ -374,18 +374,43 @@
                 }
               </span>
 
-              <button
-                type="button"
-                data-testid="request-ride-btn"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-primaria px-4 py-2 font-button-primary text-[12px] font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
-              >
-                <span>Pedir Carona</span>
-                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
-              </button>
+              @if (getActiveRequestStatus(ride.id); as requestStatus) {
+                <span
+                  data-testid="ride-request-status"
+                  class="inline-flex items-center rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-primaria"
+                >
+                  {{ requestStatusLabel(requestStatus) }}
+                </span>
+              } @else if (canRequestRide(ride)) {
+                <button
+                  type="button"
+                  data-testid="request-ride-btn"
+                  [disabled]="requestingRideId() === ride.id"
+                  (click)="requestRide(ride)"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-primaria px-4 py-2 font-button-primary text-[12px] font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  @if (requestingRideId() === ride.id) {
+                    <span>Solicitando...</span>
+                  } @else {
+                    <span>Pedir Carona</span>
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                  }
+                </button>
+              }
             </div>
+
+            @if (requestError()?.rideId === ride.id) {
+              <p
+                data-testid="ride-request-error"
+                role="alert"
+                class="font-caption text-[12px] text-perigo"
+              >
+                {{ requestError()?.message }}
+              </p>
+            }
           </article>
         }
       </section>

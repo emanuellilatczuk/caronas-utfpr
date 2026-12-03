@@ -31,7 +31,7 @@
   - Teste primeiro: `ride-request.service.spec.ts` e `ride.service.spec.ts` provando aceite (`accepted`), recusa (`rejected` + `request_rejected`), cancelamento `pending` vs `accepted` (`booking_cancelled`), RPC `validate_boarding_pin` (sucesso e falha), erro de última vaga disputada (`"Esta carona não possui mais vagas disponíveis"`), `startRide` (`in_progress`), `completeRide` (`completed`) e tratamento de falhas de rede/sessão.
   - Arquivos previstos: `apps/web/src/app/core/services/ride-request.service.ts`, `apps/web/src/app/core/services/ride-request.service.spec.ts`, `apps/web/src/app/core/services/ride.service.ts`, `apps/web/src/app/core/services/ride.service.spec.ts`
 
-- [ ] **Tarefa 3 — Adicionar ação "Pedir Carona" nos cards de busca da `/home`**
+- [x] **Tarefa 3 — Adicionar ação "Pedir Carona" nos cards de busca da `/home`**
   - Cobre: CA1 (fluxo `/home`), CA12, CA13
   - Teste primeiro: `home.component.spec.ts` provando que clicar em **"Pedir Carona"** solicita a vaga, bloqueia duplo clique durante a requisição, redireciona para `/rides?tab=passenger`, oculta o botão quando o usuário é o motorista ou já possui solicitação `pending`/`accepted` (exibindo o badge do status atual), e exibe mensagem de erro sem navegar em caso de vaga esgotada ou falha de rede.
   - Arquivos previstos: `apps/web/src/app/features/home/pages/home/home.component.ts`, `apps/web/src/app/features/home/pages/home/home.component.html`, `apps/web/src/app/features/home/pages/home/home.component.spec.ts`
