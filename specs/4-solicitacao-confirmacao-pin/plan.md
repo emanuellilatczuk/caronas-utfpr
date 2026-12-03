@@ -36,7 +36,7 @@
   - Teste primeiro: `home.component.spec.ts` provando que clicar em **"Pedir Carona"** solicita a vaga, bloqueia duplo clique durante a requisição, redireciona para `/rides?tab=passenger`, oculta o botão quando o usuário é o motorista ou já possui solicitação `pending`/`accepted` (exibindo o badge do status atual), e exibe mensagem de erro sem navegar em caso de vaga esgotada ou falha de rede.
   - Arquivos previstos: `apps/web/src/app/features/home/pages/home/home.component.ts`, `apps/web/src/app/features/home/pages/home/home.component.html`, `apps/web/src/app/features/home/pages/home/home.component.spec.ts`
 
-- [ ] **Tarefa 4 — Adicionar "Pedir Carona" e badge de solicitação ativa em `/rides/:id`**
+- [x] **Tarefa 4 — Adicionar "Pedir Carona" e badge de solicitação ativa em `/rides/:id`**
   - Cobre: CA1 (fluxo `/rides/:id`), CA12, CA13
   - Teste primeiro: `ride-detail.component.spec.ts` provando exibição de **"Pedir Carona"** apenas para carona `open` com vagas, usuário não motorista e sem solicitação ativa; ocultação do botão com exibição do badge de status + link para `/rides?tab=passenger` quando já existir solicitação `pending` ou `accepted`; e redirecionamento/erro ao solicitar.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.ts`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.html`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.spec.ts`

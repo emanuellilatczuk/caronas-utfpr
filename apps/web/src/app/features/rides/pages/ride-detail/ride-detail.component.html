@@ -225,6 +225,54 @@
               </div>
             </div>
           </div>
+
+          @if (requestError(); as errorMessage) {
+            <p
+              data-testid="request-error"
+              role="alert"
+              class="rounded-xl bg-erro/10 px-4 py-3 font-body text-sm font-medium text-erro"
+            >
+              {{ errorMessage }}
+            </p>
+          }
+
+          @if (activeRequestStatus(); as reqStatus) {
+            <div class="flex flex-col gap-3 rounded-2xl bg-fundo p-4 sm:flex-row sm:items-center sm:justify-between">
+              <span
+                data-testid="active-request-badge"
+                [class]="
+                  reqStatus === 'accepted'
+                    ? 'inline-flex w-fit items-center rounded-full bg-sucesso/15 px-3 py-1 font-caption text-xs font-semibold text-sucesso'
+                    : 'inline-flex w-fit items-center rounded-full bg-aviso/15 px-3 py-1 font-caption text-xs font-semibold text-aviso'
+                "
+              >
+                {{ requestStatusLabel(reqStatus) }}
+              </span>
+
+              <a
+                data-testid="track-request-link"
+                [routerLink]="['/rides']"
+                [queryParams]="{ tab: 'passenger' }"
+                class="font-button-primary text-sm font-semibold text-primaria underline-offset-2 hover:underline"
+              >
+                Acompanhar em Minhas Caronas
+              </a>
+            </div>
+          } @else if (canRequestRide()) {
+            <button
+              type="button"
+              data-testid="request-ride-btn"
+              [disabled]="requesting()"
+              (click)="requestRide()"
+              class="flex w-full items-center justify-center rounded-xl bg-primaria px-5 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              @if (requesting()) {
+                Solicitando...
+              } @else {
+                Pedir Carona
+              }
+            </button>
+          }
         </div>
       </section>
     } @else if (errorRideId()) {
