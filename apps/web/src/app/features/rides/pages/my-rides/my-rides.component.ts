@@ -45,9 +45,14 @@ export class MyRidesComponent implements OnInit {
     null,
   );
   readonly driverActionError = signal<string | null>(null);
+  readonly pinInputs = signal<Record<string, string>>({});
+  readonly validatingPinRequestId = signal<string | null>(null);
+  readonly pinValidationErrors = signal<Record<string, string>>({});
+  readonly processingRideAction = signal<{ id: string; action: 'start' | 'complete' } | null>(null);
 
   readonly myRides = this.rideService.myRides;
   readonly openRides = this.rideService.openRides;
+  readonly inProgressRides = this.rideService.inProgressRides;
   readonly completedRides = this.rideService.completedRides;
   readonly cancelledRides = this.rideService.cancelledRides;
   readonly passengerRequests = this.rideRequestService.passengerRequests;
@@ -243,9 +248,141 @@ export class MyRidesComponent implements OnInit {
   }
 
   pendingRequestsForRide(rideId: string): DriverRideRequest[] {
+    return this.requestsByStatus(rideId, 'pending');
+  }
+
+  acceptedRequestsForRide(rideId: string): DriverRideRequest[] {
+    return this.requestsByStatus(rideId, 'accepted');
+  }
+
+  private requestsByStatus(
+    rideId: string,
+    status: DriverRideRequest['status'],
+  ): DriverRideRequest[] {
     return (this.driverRequestsByRide()[rideId] ?? []).filter(
-      (request) => request.status === 'pending',
+      (request) => request.status === status,
     );
+  }
+
+  hasValidatedPassenger(rideId: string): boolean {
+    return this.acceptedRequestsForRide(rideId).some((request) => Boolean(request.validated_at));
+  }
+
+  getPinInput(requestId: string): string {
+    return this.pinInputs()[requestId] ?? '';
+  }
+
+  isPinValidFormat(requestId: string): boolean {
+    return /^\d{4}$/.test(this.getPinInput(requestId).trim());
+  }
+
+  onPinInput(requestId: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const sanitized = input.value.replace(/\D/g, '').slice(0, 4);
+    input.value = sanitized;
+
+    this.pinInputs.update((current) => ({ ...current, [requestId]: sanitized }));
+    this.clearPinValidationError(requestId);
+  }
+
+  async validatePin(request: DriverRideRequest, ride: Ride): Promise<void> {
+    if (this.validatingPinRequestId() !== null || !this.isPinValidFormat(request.id)) {
+      return;
+    }
+
+    const pin = this.getPinInput(request.id).trim();
+    this.driverActionError.set(null);
+    this.clearPinValidationError(request.id);
+    this.validatingPinRequestId.set(request.id);
+
+    try {
+      const isValid = await this.rideRequestService.validateBoardingPin(request.id, ride.id, pin);
+      if (!isValid) {
+        this.pinValidationErrors.update((current) => ({
+          ...current,
+          [request.id]: 'PIN inválido. Verifique o código com o passageiro',
+        }));
+        return;
+      }
+
+      this.pinInputs.update((current) => {
+        const next = { ...current };
+        delete next[request.id];
+        return next;
+      });
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return;
+      }
+      this.driverActionError.set(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Não foi possível validar o PIN. Tente novamente.',
+      );
+    } finally {
+      this.validatingPinRequestId.set(null);
+    }
+  }
+
+  async startRide(ride: Ride): Promise<void> {
+    if (!this.hasValidatedPassenger(ride.id)) {
+      return;
+    }
+
+    await this.executeRideLifecycleAction(
+      ride.id,
+      'start',
+      'Não foi possível iniciar a carona. Tente novamente.',
+      () => this.rideService.startRide(ride.id),
+    );
+  }
+
+  async completeRide(ride: Ride): Promise<void> {
+    await this.executeRideLifecycleAction(
+      ride.id,
+      'complete',
+      'Não foi possível finalizar a carona. Tente novamente.',
+      () => this.rideService.completeRide(ride.id),
+    );
+  }
+
+  private clearPinValidationError(requestId: string): void {
+    this.pinValidationErrors.update((current) => {
+      if (!(requestId in current)) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[requestId];
+      return next;
+    });
+  }
+
+  private async executeRideLifecycleAction(
+    rideId: string,
+    action: 'start' | 'complete',
+    fallbackMessage: string,
+    operation: () => Promise<unknown>,
+  ): Promise<void> {
+    if (this.processingRideAction() !== null) {
+      return;
+    }
+
+    this.driverActionError.set(null);
+    this.processingRideAction.set({ id: rideId, action });
+
+    try {
+      await operation();
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      this.driverActionError.set(
+        error instanceof Error && error.message ? error.message : fallbackMessage,
+      );
+    } finally {
+      this.processingRideAction.set(null);
+    }
   }
 
   async acceptRequest(request: DriverRideRequest, ride: Ride): Promise<void> {

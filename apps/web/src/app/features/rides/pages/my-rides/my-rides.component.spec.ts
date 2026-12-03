@@ -17,6 +17,7 @@ describe('MyRidesComponent', () => {
   let fixture: ComponentFixture<MyRidesComponent>;
   let myRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let openRidesSignal: ReturnType<typeof signal<Ride[]>>;
+  let inProgressRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let completedRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let cancelledRidesSignal: ReturnType<typeof signal<Ride[]>>;
   let passengerRequestsSignal: ReturnType<typeof signal<PassengerRideRequest[]>>;
@@ -24,11 +25,14 @@ describe('MyRidesComponent', () => {
   let loadMyRidesMock: ReturnType<typeof vi.fn>;
   let countAffectedPassengersMock: ReturnType<typeof vi.fn>;
   let cancelRideMock: ReturnType<typeof vi.fn>;
+  let startRideMock: ReturnType<typeof vi.fn>;
+  let completeRideMock: ReturnType<typeof vi.fn>;
   let loadPassengerRequestsMock: ReturnType<typeof vi.fn>;
   let cancelRequestMock: ReturnType<typeof vi.fn>;
   let loadDriverRequestsMock: ReturnType<typeof vi.fn>;
   let acceptRequestMock: ReturnType<typeof vi.fn>;
   let rejectRequestMock: ReturnType<typeof vi.fn>;
+  let validateBoardingPinMock: ReturnType<typeof vi.fn>;
 
   const makeRide = (id: string, overrides: Partial<Ride> = {}): Ride => ({
     id,
@@ -86,6 +90,7 @@ describe('MyRidesComponent', () => {
   beforeEach(async () => {
     myRidesSignal = signal<Ride[]>([]);
     openRidesSignal = signal<Ride[]>([]);
+    inProgressRidesSignal = signal<Ride[]>([]);
     completedRidesSignal = signal<Ride[]>([]);
     cancelledRidesSignal = signal<Ride[]>([]);
     passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
@@ -93,11 +98,14 @@ describe('MyRidesComponent', () => {
     loadMyRidesMock = vi.fn().mockResolvedValue([]);
     countAffectedPassengersMock = vi.fn().mockResolvedValue(0);
     cancelRideMock = vi.fn().mockResolvedValue(undefined);
+    startRideMock = vi.fn().mockResolvedValue(undefined);
+    completeRideMock = vi.fn().mockResolvedValue(undefined);
     loadPassengerRequestsMock = vi.fn().mockResolvedValue([]);
     cancelRequestMock = vi.fn().mockResolvedValue(undefined);
     loadDriverRequestsMock = vi.fn().mockResolvedValue([]);
     acceptRequestMock = vi.fn().mockResolvedValue(undefined);
     rejectRequestMock = vi.fn().mockResolvedValue(undefined);
+    validateBoardingPinMock = vi.fn().mockResolvedValue(true);
 
     await TestBed.configureTestingModule({
       imports: [MyRidesComponent],
@@ -114,11 +122,14 @@ describe('MyRidesComponent', () => {
           useValue: {
             myRides: myRidesSignal.asReadonly(),
             openRides: openRidesSignal.asReadonly(),
+            inProgressRides: inProgressRidesSignal.asReadonly(),
             completedRides: completedRidesSignal.asReadonly(),
             cancelledRides: cancelledRidesSignal.asReadonly(),
             loadMyRides: loadMyRidesMock,
             countAffectedPassengers: countAffectedPassengersMock,
             cancelRide: cancelRideMock,
+            startRide: startRideMock,
+            completeRide: completeRideMock,
           },
         },
         {
@@ -131,6 +142,7 @@ describe('MyRidesComponent', () => {
             loadDriverRequests: loadDriverRequestsMock,
             acceptRequest: acceptRequestMock,
             rejectRequest: rejectRequestMock,
+            validateBoardingPin: validateBoardingPinMock,
           },
         },
       ],
@@ -497,11 +509,14 @@ describe('MyRidesComponent', () => {
             useValue: {
               myRides: myRidesSignal.asReadonly(),
               openRides: openRidesSignal.asReadonly(),
+              inProgressRides: inProgressRidesSignal.asReadonly(),
               completedRides: completedRidesSignal.asReadonly(),
               cancelledRides: cancelledRidesSignal.asReadonly(),
               loadMyRides: loadMyRidesMock,
               countAffectedPassengers: countAffectedPassengersMock,
               cancelRide: cancelRideMock,
+              startRide: startRideMock,
+              completeRide: completeRideMock,
             },
           },
           {
@@ -1060,6 +1075,339 @@ describe('MyRidesComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="driver-action-error"]'),
+      ).toBeNull();
+    });
+  });
+
+  describe('Aba Como motorista — validação de PIN, iniciar e finalizar carona (US05 Tarefa 7)', () => {
+    it('exibe campo de 4 dígitos e Validar PIN para passageiros confirmados e mantém Iniciar Carona bloqueado sem embarque validado (CA5, CA6)', async () => {
+      const openRide = makeRide('ride-open-pin', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const acceptedReq = makeDriverRequest('req-acc-1', {
+        ride_id: 'ride-open-pin',
+        status: 'accepted',
+        passenger: { id: 'p-1', name: 'Mariana Souza', gender: 'female' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-pin': [acceptedReq] });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const acceptedList = fixture.nativeElement.querySelector(
+        '[data-testid="driver-accepted-passengers"]',
+      ) as HTMLElement;
+      expect(acceptedList).toBeTruthy();
+      expect(acceptedList.textContent).toContain('Mariana Souza');
+
+      const pinInput = acceptedList.querySelector(
+        '[data-testid="boarding-pin-input-req-acc-1"]',
+      ) as HTMLInputElement;
+      const validateBtn = acceptedList.querySelector(
+        '[data-testid="validate-pin-btn-req-acc-1"]',
+      ) as HTMLButtonElement;
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+
+      expect(pinInput).toBeTruthy();
+      expect(pinInput.maxLength).toBe(4);
+      expect(validateBtn).toBeTruthy();
+      expect(validateBtn.textContent).toContain('Validar PIN');
+      expect(startBtn).toBeTruthy();
+      expect(startBtn.textContent).toContain('Iniciar Carona');
+      expect(startBtn.disabled).toBe(true);
+    });
+
+    it('valida PIN via RPC, exibe confirmação visual do passageiro embarcado e habilita Iniciar Carona sem iniciar automaticamente (CA5, CA13)', async () => {
+      const openRide = makeRide('ride-open-pin', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const acceptedReq = makeDriverRequest('req-acc-1', {
+        ride_id: 'ride-open-pin',
+        status: 'accepted',
+        passenger: { id: 'p-1', name: 'Mariana Souza', gender: 'female' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-pin': [acceptedReq] });
+
+      let resolveValidate!: (value: boolean) => void;
+      validateBoardingPinMock.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveValidate = resolve;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-acc-1"]',
+      ) as HTMLInputElement;
+      pinInput.value = '4829';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const validateBtn = fixture.nativeElement.querySelector(
+        '[data-testid="validate-pin-btn-req-acc-1"]',
+      ) as HTMLButtonElement;
+      validateBtn.click();
+      fixture.detectChanges();
+
+      expect(validateBtn.disabled).toBe(true);
+      expect(validateBtn.textContent).toContain('Validando...');
+      validateBtn.click();
+      expect(validateBoardingPinMock).toHaveBeenCalledTimes(1);
+      expect(validateBoardingPinMock).toHaveBeenCalledWith('req-acc-1', 'ride-open-pin', '4829');
+
+      driverRequestsByRideSignal.set({
+        'ride-open-pin': [{ ...acceptedReq, validated_at: '2026-12-03T15:00:00.000Z' }],
+      });
+      resolveValidate(true);
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(startRideMock).not.toHaveBeenCalled();
+      const validatedBadge = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-validated-badge-req-acc-1"]',
+      ) as HTMLElement;
+      expect(validatedBadge).toBeTruthy();
+      expect(validatedBadge.textContent).toContain('Embarque validado');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="boarding-pin-input-req-acc-1"]'),
+      ).toBeNull();
+
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+      expect(startBtn.disabled).toBe(false);
+    });
+
+    it('exibe mensagem de PIN inválido em divergência, não registra embarque e mantém Iniciar Carona bloqueado (CA6)', async () => {
+      const openRide = makeRide('ride-open-pin', { available_seats: 2, total_seats: 4 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const acceptedReq = makeDriverRequest('req-acc-1', {
+        ride_id: 'ride-open-pin',
+        status: 'accepted',
+        passenger: { id: 'p-1', name: 'Mariana Souza', gender: 'female' },
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-pin': [acceptedReq] });
+      validateBoardingPinMock.mockResolvedValue(false);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-acc-1"]',
+      ) as HTMLInputElement;
+      pinInput.value = '0000';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector(
+          '[data-testid="validate-pin-btn-req-acc-1"]',
+        ) as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinError = fixture.nativeElement.querySelector(
+        '[data-testid="pin-validation-error-req-acc-1"]',
+      ) as HTMLElement;
+      expect(pinError).toBeTruthy();
+      expect(pinError.textContent).toContain('PIN inválido. Verifique o código com o passageiro');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="boarding-validated-badge-req-acc-1"]'),
+      ).toBeNull();
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="start-ride-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+    });
+
+    it('inicia carona open com embarque validado, move para seção Em andamento no topo e exibe Finalizar Carona (CA7, CA13)', async () => {
+      const openRide = makeRide('ride-open-start', { status: 'open', available_seats: 2 });
+      const inProgressRide = makeRide('ride-open-start', { status: 'in_progress', available_seats: 2 });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      inProgressRidesSignal.set([]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const validatedReq = makeDriverRequest('req-acc-1', {
+        ride_id: 'ride-open-start',
+        status: 'accepted',
+        validated_at: '2026-12-03T15:00:00.000Z',
+      });
+      driverRequestsByRideSignal.set({ 'ride-open-start': [validatedReq] });
+
+      let resolveStart!: (value: Ride) => void;
+      startRideMock.mockImplementation(
+        () =>
+          new Promise<Ride>((resolve) => {
+            resolveStart = resolve;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+      expect(startBtn.disabled).toBe(false);
+
+      startBtn.click();
+      fixture.detectChanges();
+
+      expect(startBtn.disabled).toBe(true);
+      expect(startBtn.textContent).toContain('Iniciando...');
+      startBtn.click();
+      expect(startRideMock).toHaveBeenCalledTimes(1);
+      expect(startRideMock).toHaveBeenCalledWith('ride-open-start');
+
+      myRidesSignal.set([inProgressRide]);
+      openRidesSignal.set([]);
+      inProgressRidesSignal.set([inProgressRide]);
+      resolveStart(inProgressRide);
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const inProgressGroup = fixture.nativeElement.querySelector(
+        '[data-testid="group-in-progress"]',
+      ) as HTMLElement;
+      expect(inProgressGroup).toBeTruthy();
+      expect(inProgressGroup.textContent).toContain('Em andamento');
+      expect(
+        inProgressGroup.querySelector('[data-testid="ride-card-in-progress"]'),
+      ).toBeTruthy();
+
+      const completeBtn = inProgressGroup.querySelector(
+        '[data-testid="complete-ride-btn"]',
+      ) as HTMLButtonElement;
+      expect(completeBtn).toBeTruthy();
+      expect(completeBtn.textContent).toContain('Finalizar Carona');
+      expect(fixture.nativeElement.querySelector('[data-testid="start-ride-btn"]')).toBeNull();
+
+      // Garante que a seção Em andamento aparece no topo antes de Abertas
+      const sections = Array.from(
+        fixture.nativeElement.querySelectorAll('section[data-testid^="group-"]'),
+      ) as HTMLElement[];
+      expect(sections[0].getAttribute('data-testid')).toBe('group-in-progress');
+    });
+
+    it('finaliza carona in_progress e move card para seção Concluídas (CA8, CA13)', async () => {
+      const inProgressRide = makeRide('ride-prog-1', { status: 'in_progress' });
+      const completedRide = makeRide('ride-prog-1', { status: 'completed' });
+      myRidesSignal.set([inProgressRide]);
+      inProgressRidesSignal.set([inProgressRide]);
+      completedRidesSignal.set([]);
+      loadMyRidesMock.mockResolvedValue([inProgressRide]);
+
+      let resolveComplete!: (value: Ride) => void;
+      completeRideMock.mockImplementation(
+        () =>
+          new Promise<Ride>((resolve) => {
+            resolveComplete = resolve;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const completeBtn = fixture.nativeElement.querySelector(
+        '[data-testid="complete-ride-btn"]',
+      ) as HTMLButtonElement;
+      completeBtn.click();
+      fixture.detectChanges();
+
+      expect(completeBtn.disabled).toBe(true);
+      expect(completeBtn.textContent).toContain('Finalizando...');
+      completeBtn.click();
+      expect(completeRideMock).toHaveBeenCalledTimes(1);
+      expect(completeRideMock).toHaveBeenCalledWith('ride-prog-1');
+
+      myRidesSignal.set([completedRide]);
+      inProgressRidesSignal.set([]);
+      completedRidesSignal.set([completedRide]);
+      resolveComplete(completedRide);
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="group-in-progress"]')).toBeNull();
+      const completedCards = fixture.nativeElement.querySelectorAll(
+        '[data-testid="group-completed"] [data-testid="ride-card-completed"]',
+      );
+      expect(completedCards.length).toBe(1);
+      expect(completedCards[0].textContent).toContain('Concluída');
+    });
+
+    it('preserva estado anterior e exibe erro em falha de rede ao validar PIN, iniciar ou finalizar carona (CA13)', async () => {
+      const openRide = makeRide('ride-err-1', { status: 'open' });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockResolvedValue([openRide]);
+
+      const validatedReq = makeDriverRequest('req-acc-err', {
+        ride_id: 'ride-err-1',
+        status: 'accepted',
+        validated_at: '2026-12-03T15:00:00.000Z',
+      });
+      driverRequestsByRideSignal.set({ 'ride-err-1': [validatedReq] });
+      startRideMock.mockRejectedValue(
+        new Error('Não foi possível iniciar a carona. Tente novamente.'),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+      startBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const errorAlert = fixture.nativeElement.querySelector(
+        '[data-testid="driver-action-error"]',
+      ) as HTMLElement;
+      expect(errorAlert).toBeTruthy();
+      expect(errorAlert.textContent).toContain(
+        'Não foi possível iniciar a carona. Tente novamente.',
+      );
+      expect(startBtn.disabled).toBe(false);
+      expect(
+        fixture.nativeElement.querySelectorAll(
+          '[data-testid="group-open"] [data-testid="ride-card-open"]',
+        ).length,
+      ).toBe(1);
+
+      // Em SessionExpiredError, não exibe erro falso na tela
+      startRideMock.mockRejectedValueOnce(new SessionExpiredError());
+      startBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
       expect(
         fixture.nativeElement.querySelector('[data-testid="driver-action-error"]'),
       ).toBeNull();

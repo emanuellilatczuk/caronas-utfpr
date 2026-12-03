@@ -51,7 +51,7 @@
   - Teste primeiro: `my-rides.component.spec.ts` provando listagem das solicitações `pending` nos cards do motorista, execução de **"Aceitar"** e **"Recusar"** com loading por ação, exibição de `"Esta carona não possui mais vagas disponíveis"` em disputa simultânea e recarregamento dos dados.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`
 
-- [ ] **Tarefa 7 — Implementar validação de PIN, "Iniciar Carona" e "Finalizar Carona" na aba "Como motorista"**
+- [x] **Tarefa 7 — Implementar validação de PIN, "Iniciar Carona" e "Finalizar Carona" na aba "Como motorista"**
   - Cobre: CA5, CA6, CA7, CA8, CA13
   - Teste primeiro: `my-rides.component.spec.ts` provando campo de 4 dígitos + **"Validar PIN"** para passageiros confirmados, exibição de `"PIN inválido. Verifique o código com o passageiro"` em divergência, habilitação de **"Iniciar Carona"** após ao menos 1 embarque validado, transição `open` → `in_progress` mantendo a carona visível no topo da aba **"Como motorista"** (seção **"Em andamento"** ou junto com **"Abertas"**) com botão **"Finalizar Carona"**, e transição `in_progress` → `completed` movendo o card para **"Concluídas"**.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`
