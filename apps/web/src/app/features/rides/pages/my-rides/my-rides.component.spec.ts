@@ -1413,4 +1413,207 @@ describe('MyRidesComponent', () => {
       ).toBeNull();
     });
   });
+
+  describe('Aba Como passageiro — andamento, concluídas e histórico (US05 Tarefa 8)', () => {
+    it('exibe Reserva Confirmada com Cancelar Reserva para accepted sem validated_at em carona open e Em andamento sem cancelar quando validated_at ou in_progress (CA2, CA5, CA7)', async () => {
+      const openConfirmed = makePassengerRequest('req-open-confirmed', {
+        status: 'accepted',
+        pin_code: '1122',
+        validated_at: null,
+        ride: makeRide('ride-open-1', {
+          origin: 'Campus Centro',
+          destination: 'Batel',
+          status: 'open',
+        }),
+      });
+      const boardedOpen = makePassengerRequest('req-boarded-open', {
+        status: 'accepted',
+        pin_code: '3344',
+        validated_at: '2026-12-03T14:00:00.000Z',
+        ride: makeRide('ride-open-2', {
+          origin: 'Campus Ecoville',
+          destination: 'Água Verde',
+          status: 'open',
+        }),
+      });
+      const inProgressRideReq = makePassengerRequest('req-in-progress', {
+        status: 'accepted',
+        pin_code: '5566',
+        validated_at: null,
+        ride: makeRide('ride-prog-1', {
+          origin: 'Neoville',
+          destination: 'Centro',
+          status: 'in_progress',
+        }),
+      });
+
+      passengerRequestsSignal.set([openConfirmed, boardedOpen, inProgressRideReq]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      const activeGroup = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-group-active"]',
+      ) as HTMLElement;
+      expect(activeGroup).toBeTruthy();
+
+      const openCard = activeGroup.querySelector(
+        '[data-testid="passenger-request-card-req-open-confirmed"]',
+      ) as HTMLElement;
+      expect(openCard).toBeTruthy();
+      expect(openCard.textContent).toContain('Reserva Confirmada');
+      expect(openCard.querySelector('[data-testid="cancel-accepted-request-btn"]')).toBeTruthy();
+
+      const boardedCard = activeGroup.querySelector(
+        '[data-testid="passenger-request-card-req-boarded-open"]',
+      ) as HTMLElement;
+      expect(boardedCard).toBeTruthy();
+      expect(boardedCard.textContent).toContain('Em andamento');
+      expect(boardedCard.querySelector('[data-testid="cancel-accepted-request-btn"]')).toBeNull();
+
+      const inProgressCard = activeGroup.querySelector(
+        '[data-testid="passenger-request-card-req-in-progress"]',
+      ) as HTMLElement;
+      expect(inProgressCard).toBeTruthy();
+      expect(inProgressCard.textContent).toContain('Em andamento');
+      expect(
+        inProgressCard.querySelector('[data-testid="cancel-accepted-request-btn"]'),
+      ).toBeNull();
+    });
+
+    it('move carona completed para seção Concluídas na aba Como passageiro sem PIN e sem botão de cancelar (CA8)', async () => {
+      const completedReq = makePassengerRequest('req-completed', {
+        status: 'accepted',
+        pin_code: '7788',
+        validated_at: '2026-12-03T14:00:00.000Z',
+        ride: makeRide('ride-completed-1', {
+          origin: 'UTFPR Sede',
+          destination: 'Rodoviária',
+          status: 'completed',
+        }),
+      });
+
+      passengerRequestsSignal.set([completedReq]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="passenger-group-active"]'),
+      ).toBeNull();
+
+      const completedGroup = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-group-completed"]',
+      ) as HTMLElement;
+      expect(completedGroup).toBeTruthy();
+      expect(completedGroup.textContent).toContain('Concluídas');
+
+      const completedCard = completedGroup.querySelector(
+        '[data-testid="passenger-request-card-req-completed"]',
+      ) as HTMLElement;
+      expect(completedCard).toBeTruthy();
+      expect(completedCard.textContent).toContain('Concluída');
+      expect(completedCard.querySelector('[data-testid="boarding-pin-code"]')).toBeNull();
+      expect(completedCard.querySelector('[data-testid="cancel-accepted-request-btn"]')).toBeNull();
+      expect(completedCard.querySelector('button')).toBeNull();
+    });
+
+    it('agrupa solicitações rejected, expired, cancelled e accepted com carona cancelled na seção Histórico (CA2, CA10)', async () => {
+      const rejectedReq = makePassengerRequest('req-hist-rejected', {
+        status: 'rejected',
+        ride: makeRide('ride-h1', { origin: 'Origem 1', destination: 'Destino 1' }),
+      });
+      const expiredReq = makePassengerRequest('req-hist-expired', {
+        status: 'expired',
+        ride: makeRide('ride-h2', { origin: 'Origem 2', destination: 'Destino 2' }),
+      });
+      const cancelledReq = makePassengerRequest('req-hist-cancelled', {
+        status: 'cancelled',
+        ride: makeRide('ride-h3', { origin: 'Origem 3', destination: 'Destino 3' }),
+      });
+      const rideCancelledReq = makePassengerRequest('req-hist-ride-cancelled', {
+        status: 'accepted',
+        pin_code: '9900',
+        ride: makeRide('ride-h4', {
+          origin: 'Origem 4',
+          destination: 'Destino 4',
+          status: 'cancelled',
+        }),
+      });
+
+      passengerRequestsSignal.set([rejectedReq, expiredReq, cancelledReq, rideCancelledReq]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="passenger-group-active"]'),
+      ).toBeNull();
+
+      const historyGroup = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-group-history"]',
+      ) as HTMLElement;
+      expect(historyGroup).toBeTruthy();
+      expect(historyGroup.textContent).toContain('Histórico');
+
+      const rejCard = historyGroup.querySelector(
+        '[data-testid="passenger-request-card-req-hist-rejected"]',
+      ) as HTMLElement;
+      expect(rejCard.textContent).toContain('Recusada');
+      expect(rejCard.querySelector('button')).toBeNull();
+
+      const expCard = historyGroup.querySelector(
+        '[data-testid="passenger-request-card-req-hist-expired"]',
+      ) as HTMLElement;
+      expect(expCard.textContent).toContain('Expirada');
+      expect(expCard.querySelector('button')).toBeNull();
+
+      const canCard = historyGroup.querySelector(
+        '[data-testid="passenger-request-card-req-hist-cancelled"]',
+      ) as HTMLElement;
+      expect(canCard.textContent).toContain('Cancelada');
+      expect(canCard.querySelector('button')).toBeNull();
+
+      const rideCanCard = historyGroup.querySelector(
+        '[data-testid="passenger-request-card-req-hist-ride-cancelled"]',
+      ) as HTMLElement;
+      expect(rideCanCard.textContent).toContain('Cancelada');
+      expect(rideCanCard.querySelector('[data-testid="boarding-pin-code"]')).toBeNull();
+      expect(rideCanCard.querySelector('[data-testid="cancel-accepted-request-btn"]')).toBeNull();
+    });
+
+    it('recarrega loadPassengerRequests() ao alternar para a aba Como passageiro', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadPassengerRequestsMock).toHaveBeenCalledTimes(1);
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(loadPassengerRequestsMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

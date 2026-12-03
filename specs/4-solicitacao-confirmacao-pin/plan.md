@@ -56,6 +56,11 @@
   - Teste primeiro: `my-rides.component.spec.ts` provando campo de 4 dígitos + **"Validar PIN"** para passageiros confirmados, exibição de `"PIN inválido. Verifique o código com o passageiro"` em divergência, habilitação de **"Iniciar Carona"** após ao menos 1 embarque validado, transição `open` → `in_progress` mantendo a carona visível no topo da aba **"Como motorista"** (seção **"Em andamento"** ou junto com **"Abertas"**) com botão **"Finalizar Carona"**, e transição `in_progress` → `completed` movendo o card para **"Concluídas"**.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`
 
+- [x] **Tarefa 8 — Atualizar status de embarque/andamento e seções de histórico na aba "Como passageiro"**
+  - Cobre: CA2, CA5, CA7, CA8, CA10
+  - Teste primeiro: `my-rides.component.spec.ts` provando que `accepted` sem `validated_at` e com carona `open` exibe **"Reserva Confirmada"** + botão **"Cancelar Reserva"**; que `accepted` com `validated_at` preenchido ou carona `in_progress` exibe badge **"Em andamento"** e oculta **"Cancelar Reserva"**; que carona `completed` move o card para a seção **"Concluídas"** na aba **"Como passageiro"** (sem botão de cancelar); que solicitações `rejected`/`expired`/`cancelled` aparecem na seção de histórico; e que alternar para a aba **"Como passageiro"** recarrega `loadPassengerRequests()`.
+  - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`
+
 ## Critérios sem tarefa
 
 -

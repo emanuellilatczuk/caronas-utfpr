@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -56,6 +56,29 @@ export class MyRidesComponent implements OnInit {
   readonly completedRides = this.rideService.completedRides;
   readonly cancelledRides = this.rideService.cancelledRides;
   readonly passengerRequests = this.rideRequestService.passengerRequests;
+  readonly activePassengerRequests = computed(() =>
+    this.passengerRequests().filter(
+      (request) =>
+        request.status === 'pending' ||
+        (request.status === 'accepted' &&
+          request.ride?.status !== 'completed' &&
+          request.ride?.status !== 'cancelled'),
+    ),
+  );
+  readonly completedPassengerRequests = computed(() =>
+    this.passengerRequests().filter(
+      (request) => request.status === 'accepted' && request.ride?.status === 'completed',
+    ),
+  );
+  readonly historyPassengerRequests = computed(() =>
+    this.passengerRequests().filter(
+      (request) =>
+        request.status === 'rejected' ||
+        request.status === 'expired' ||
+        request.status === 'cancelled' ||
+        (request.status === 'accepted' && request.ride?.status === 'cancelled'),
+    ),
+  );
   readonly driverRequestsByRide = this.rideRequestService.driverRequestsByRide;
 
   constructor() {
@@ -122,6 +145,9 @@ export class MyRidesComponent implements OnInit {
 
   selectTab(tab: RidesTab): void {
     this.activeTab.set(tab);
+    if (tab === 'passenger') {
+      void this.loadPassengerRequests();
+    }
   }
 
   async requestCancel(ride: Ride): Promise<void> {
@@ -183,6 +209,13 @@ export class MyRidesComponent implements OnInit {
     } finally {
       this.cancelling.set(false);
     }
+  }
+
+  isPassengerRequestInProgress(request: PassengerRideRequest): boolean {
+    return (
+      request.status === 'accepted' &&
+      (Boolean(request.validated_at) || request.ride?.status === 'in_progress')
+    );
   }
 
   getPinCode(request: PassengerRideRequest): string | null {
