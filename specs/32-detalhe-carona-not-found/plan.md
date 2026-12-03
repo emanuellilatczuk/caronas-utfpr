@@ -19,7 +19,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Criar página de Página não encontrada e rota coringa**
+- [x] **Tarefa 1 — Criar página de Página não encontrada e rota coringa**
   - Cobre: CA4, CA5
   - Teste primeiro: Teste unitário de `NotFoundComponent` validando a exibição da mensagem de página não encontrada e o link/botão para `/home`, além de teste de roteamento garantindo que endereços inválidos (ex.: `/qualquer-coisa`) renderizam `NotFoundComponent` publicamente e que navegar para `/home` sem sessão redireciona para `/login`.
   - Arquivos previstos: `apps/web/src/app/shared/pages/not-found/not-found.component.ts`, `apps/web/src/app/shared/pages/not-found/not-found.component.html`, `apps/web/src/app/shared/pages/not-found/not-found.component.spec.ts`, `apps/web/src/app/app.routes.ts`

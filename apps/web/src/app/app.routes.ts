@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 
+const loadNotFoundComponent = () =>
+  import('./shared/pages/not-found/not-found.component').then(
+    (m) => m.NotFoundComponent
+  );
+
 export const routes: Routes = [
   {
     path: '',
@@ -103,7 +108,11 @@ export const routes: Routes = [
     redirectTo: '/home',
   },
   {
+    path: 'not-found',
+    loadComponent: loadNotFoundComponent,
+  },
+  {
     path: '**',
-    redirectTo: 'home',
+    loadComponent: loadNotFoundComponent,
   },
 ];
