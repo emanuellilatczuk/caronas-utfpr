@@ -12,7 +12,7 @@ import { Ride } from '../../../core/models/ride.model';
 import { User } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { RideService, SessionExpiredError } from '../../../core/services/ride.service';
-import { rideDetailResolver } from './ride-detail.resolver';
+import { resolveRideDetail, rideDetailResolver } from './ride-detail.resolver';
 
 describe('rideDetailResolver', () => {
   let router: Router;
@@ -181,5 +181,39 @@ describe('rideDetailResolver', () => {
     );
 
     expect(result).toEqual({ status: 'error', rideId: 'ride-123' });
+  });
+
+  describe('resolveRideDetail', () => {
+    it('deve retornar { status: "redirect", redirectTo: "/not-found" } quando id for nulo', async () => {
+      const result = await resolveRideDetail(null, { getRideById: getRideByIdSpy }, 'male');
+
+      expect(getRideByIdSpy).not.toHaveBeenCalled();
+      expect(result).toEqual({ status: 'redirect', redirectTo: '/not-found' });
+    });
+
+    it('deve retornar { status: "redirect", redirectTo: "/not-found" } para carona women_only sem gênero feminino (RN08)', async () => {
+      getRideByIdSpy.mockResolvedValue(createRide({ women_only: true }));
+
+      const result = await resolveRideDetail('ride-123', { getRideById: getRideByIdSpy }, 'male');
+
+      expect(result).toEqual({ status: 'redirect', redirectTo: '/not-found' });
+    });
+
+    it('deve retornar { status: "redirect", redirectTo: "/login" } em SessionExpiredError', async () => {
+      getRideByIdSpy.mockRejectedValue(new SessionExpiredError());
+
+      const result = await resolveRideDetail('ride-123', { getRideById: getRideByIdSpy }, 'male');
+
+      expect(result).toEqual({ status: 'redirect', redirectTo: '/login' });
+    });
+
+    it('deve retornar { status: "loaded", ride } quando elegível', async () => {
+      const ride = createRide({ women_only: true });
+      getRideByIdSpy.mockResolvedValue(ride);
+
+      const result = await resolveRideDetail('ride-123', { getRideById: getRideByIdSpy }, 'female');
+
+      expect(result).toEqual({ status: 'loaded', ride });
+    });
   });
 });

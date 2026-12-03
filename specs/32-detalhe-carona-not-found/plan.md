@@ -34,7 +34,7 @@
   - Teste primeiro: Testes em `ride-detail.resolver.spec.ts` provando que `rideDetailResolver` retorna `{ status: 'loaded', ride }` para carona válida; redireciona para `/not-found` quando a carona não existe (`null`) ou quando `women_only: true` e o usuário não é do gênero feminino (RN08); redireciona para `/login` em `SessionExpiredError`; e retorna `{ status: 'error', rideId }` em falha de rede/500.
   - Arquivos previstos: `apps/web/src/app/features/rides/resolvers/ride-detail.resolver.ts`, `apps/web/src/app/features/rides/resolvers/ride-detail.resolver.spec.ts`, `apps/web/src/app/app.routes.ts`
 
-- [ ] **Tarefa 4 — Criar tela de detalhes da carona com estado de erro recuperável**
+- [x] **Tarefa 4 — Criar tela de detalhes da carona com estado de erro recuperável**
   - Cobre: CA1, CA6, CA7
   - Teste primeiro: Testes em `ride-detail.component.spec.ts` provando que `RideDetailComponent` exibe origem, destino, ponto de encontro, data, horário, vagas disponíveis, status, selo do Modo Elas por Elas (quando ativo), veículo (marca/modelo e cor, sem placa), motorista (nome, avatar e nota média, sem telefone/contato) e botão "Voltar"; e que no estado `error` exibe mensagem amigável com botões "Tentar novamente" (recarregando via `RideService.getRideById`) e "Voltar".
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.ts`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.html`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.spec.ts`, `apps/web/src/app/app.routes.ts`

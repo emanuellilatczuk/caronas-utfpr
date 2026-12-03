@@ -1,0 +1,185 @@
+<div class="min-h-screen bg-fundo pb-12">
+  <header class="rounded-b-[2.5rem] bg-primaria pb-28 pt-5 text-texto-inverso">
+    <div class="mx-auto flex max-w-2xl items-center justify-between px-4 sm:px-6">
+      <button
+        type="button"
+        data-testid="back-btn"
+        (click)="goBack()"
+        class="inline-flex items-center gap-2 rounded-xl px-3 py-2 font-button-primary text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-texto-inverso"
+      >
+        <svg
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        Voltar
+      </button>
+
+      <h1 class="font-display text-lg font-bold tracking-tight sm:text-xl">
+        Detalhes da carona
+      </h1>
+
+      <span class="w-16" aria-hidden="true"></span>
+    </div>
+  </header>
+
+  <main class="mx-auto -mt-20 max-w-2xl px-4 sm:px-6">
+    @if (ride(); as currentRide) {
+      <section
+        class="space-y-6 rounded-3xl bg-superficie p-5 shadow-lg sm:p-7"
+        aria-label="Informações da carona"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              data-testid="ride-status"
+              class="inline-flex items-center gap-1.5 rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto"
+            >
+              {{ statusLabel(currentRide.status) }}
+            </span>
+
+            @if (currentRide.women_only) {
+              <span
+                data-testid="women-only-badge"
+                class="rounded-full bg-primaria px-3 py-1 font-caption text-[11px] font-semibold text-texto-inverso"
+              >
+                Elas por Elas
+              </span>
+            }
+          </div>
+
+          <span class="font-caption text-xs font-semibold text-texto-suave">
+            {{ currentRide.departure_time | date: 'dd/MM/yyyy' }} às
+            {{ currentRide.departure_time | date: 'HH:mm' }}
+          </span>
+        </div>
+
+        <div class="space-y-2 rounded-2xl bg-fundo p-4">
+          <div>
+            <p class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+              Origem
+            </p>
+            <p data-testid="ride-origin" class="font-subhead text-base font-bold text-texto">
+              {{ currentRide.origin }}
+            </p>
+          </div>
+
+          <div>
+            <p class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+              Destino
+            </p>
+            <p data-testid="ride-destination" class="font-subhead text-base font-bold text-texto">
+              {{ currentRide.destination }}
+            </p>
+          </div>
+        </div>
+
+        <dl class="grid grid-cols-1 gap-3 rounded-2xl bg-fundo p-4 sm:grid-cols-2">
+          <div>
+            <dt class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+              Ponto de encontro
+            </dt>
+            <dd data-testid="ride-meeting-point" class="mt-0.5 font-body text-sm font-medium text-texto">
+              {{ currentRide.meeting_point }}
+            </dd>
+          </div>
+
+          <div>
+            <dt class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+              Vagas disponíveis
+            </dt>
+            <dd data-testid="ride-seats" class="mt-0.5 font-body text-sm font-semibold text-texto">
+              {{ currentRide.available_seats }}/{{ currentRide.total_seats }}
+            </dd>
+          </div>
+        </dl>
+
+        @if (currentRide.vehicle; as vehicle) {
+          <section class="rounded-2xl border border-fundo p-4" aria-label="Veículo">
+            <h2 class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+              Veículo
+            </h2>
+            <p data-testid="ride-vehicle" class="mt-1 font-body text-sm font-medium text-texto">
+              {{ vehicle.brand_model }} · {{ vehicle.color }}
+            </p>
+          </section>
+        }
+
+        @if (currentRide.driver; as driver) {
+          <section class="flex items-center gap-3.5 rounded-2xl border border-fundo p-4" aria-label="Motorista">
+            @if (driver.avatar_url; as avatarUrl) {
+              <img
+                data-testid="driver-avatar"
+                [src]="avatarUrl"
+                [alt]="'Foto de ' + driver.name"
+                class="h-12 w-12 shrink-0 overflow-hidden rounded-2xl bg-fundo object-cover"
+              />
+            } @else {
+              <div
+                aria-hidden="true"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-fundo font-subhead font-bold text-primaria"
+              >
+                {{ driver.name.slice(0, 1) }}
+              </div>
+            }
+
+            <div class="min-w-0 flex-1">
+              <h2 class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave">
+                Motorista
+              </h2>
+              <div class="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                <p data-testid="driver-name" class="font-subhead text-sm font-bold text-texto">
+                  {{ driver.name }}
+                </p>
+                <span
+                  data-testid="driver-rating"
+                  class="rounded-lg bg-fundo px-2.5 py-0.5 font-caption text-xs font-semibold text-texto"
+                >
+                  @if (driver.average_rating !== undefined) {
+                    ★ {{ driver.average_rating }}
+                  } @else {
+                    Sem avaliações
+                  }
+                </span>
+              </div>
+            </div>
+          </section>
+        }
+      </section>
+    } @else if (errorRideId()) {
+      <section
+        data-testid="ride-error-state"
+        role="alert"
+        class="space-y-4 rounded-3xl bg-superficie p-6 text-center shadow-lg sm:p-8"
+      >
+        <h2 class="font-display text-xl font-bold text-texto">
+          Não foi possível carregar os detalhes da carona
+        </h2>
+        <p class="font-body text-sm text-texto-suave">
+          Ocorreu uma falha de conexão ou erro no servidor. Tente novamente em instantes.
+        </p>
+
+        <div class="flex flex-col gap-3 pt-2 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            data-testid="retry-btn"
+            [disabled]="retrying()"
+            (click)="retry()"
+            class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-button-primary text-sm font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-60"
+          >
+            @if (retrying()) {
+              Tentando novamente...
+            } @else {
+              Tentar novamente
+            }
+          </button>
+        </div>
+      </section>
+    }
+  </main>
+</div>

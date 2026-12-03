@@ -1,12 +1,51 @@
 import { inject } from '@angular/core';
 import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 import { Ride } from '../../../core/models/ride.model';
+import { User } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { RideService, SessionExpiredError } from '../../../core/services/ride.service';
 
 export type RideDetailResolution =
   | { status: 'loaded'; ride: Ride }
   | { status: 'error'; rideId: string };
+
+export type RideDetailResult =
+  | RideDetailResolution
+  | { status: 'redirect'; redirectTo: '/not-found' | '/login' };
+
+/**
+ * Busca e valida a elegibilidade de uma carona para exibição de detalhes,
+ * aplicando a regra RN08 (Modo Elas por Elas) e mapeando falhas para
+ * redirecionamento ou estado de erro recuperável.
+ */
+export async function resolveRideDetail(
+  id: string | null,
+  rideService: Pick<RideService, 'getRideById'>,
+  userGender: User['gender'] | undefined,
+): Promise<RideDetailResult> {
+  if (!id) {
+    return { status: 'redirect', redirectTo: '/not-found' };
+  }
+
+  try {
+    const ride = await rideService.getRideById(id);
+    if (!ride) {
+      return { status: 'redirect', redirectTo: '/not-found' };
+    }
+
+    if (ride.women_only && userGender !== 'female') {
+      return { status: 'redirect', redirectTo: '/not-found' };
+    }
+
+    return { status: 'loaded', ride };
+  } catch (error: unknown) {
+    if (error instanceof SessionExpiredError) {
+      return { status: 'redirect', redirectTo: '/login' };
+    }
+
+    return { status: 'error', rideId: id };
+  }
+}
 
 /**
  * Resolve os detalhes da carona antes da ativação da rota `/rides/:id`.
@@ -19,27 +58,15 @@ export const rideDetailResolver: ResolveFn<RideDetailResolution> = async (route)
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  const id = route.paramMap.get('id');
-  if (!id) {
-    return new RedirectCommand(router.parseUrl('/not-found'));
+  const result = await resolveRideDetail(
+    route.paramMap.get('id'),
+    rideService,
+    authService.currentUser()?.gender,
+  );
+
+  if (result.status === 'redirect') {
+    return new RedirectCommand(router.parseUrl(result.redirectTo));
   }
 
-  try {
-    const ride = await rideService.getRideById(id);
-    if (!ride) {
-      return new RedirectCommand(router.parseUrl('/not-found'));
-    }
-
-    if (ride.women_only && authService.currentUser()?.gender !== 'female') {
-      return new RedirectCommand(router.parseUrl('/not-found'));
-    }
-
-    return { status: 'loaded', ride };
-  } catch (error: unknown) {
-    if (error instanceof SessionExpiredError) {
-      return new RedirectCommand(router.parseUrl('/login'));
-    }
-
-    return { status: 'error', rideId: id };
-  }
+  return result;
 };
