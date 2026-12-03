@@ -142,7 +142,7 @@
 
 ---
 
-### US05 — Solicitação, Confirmação e Validação de Embarque via PIN · `Must Have` · `M` · Status: `Ready`
+### US05 — Solicitação, Confirmação e Validação de Embarque via PIN · `Must Have` · `M` · Status: `Done`
 
 **Como** Passageiro autenticado,  
 **eu quero** solicitar uma vaga em uma carona aberta, acompanhar o aceite do motorista, obter o PIN de confirmação de embarque e validar meu início de viagem,  
