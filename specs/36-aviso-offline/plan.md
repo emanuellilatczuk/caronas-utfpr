@@ -13,7 +13,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Criar `NetworkStatusService` reativo com Signals**
+- [x] **Tarefa 1 — Criar `NetworkStatusService` reativo com Signals**
   - Cobre: CA1, CA3, CA6
   - Teste primeiro: `network-status.service.spec.ts` deve falhar antes da implementação ao validar o valor inicial a partir de `navigator.onLine`, a mudança para offline ao disparar o evento `offline` em `window` e o retorno automático para online no evento `online`.
   - Arquivos previstos: `apps/web/src/app/core/services/network-status.service.ts`, `apps/web/src/app/core/services/network-status.service.spec.ts`
