@@ -1616,4 +1616,117 @@ describe('MyRidesComponent', () => {
       expect(loadPassengerRequestsMock).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('Consulta offline (US10 Tarefa 4)', () => {
+    it('mantém a listagem de caronas em cache visível se loadMyRides falhar ao perder rede (CA1, CA4)', async () => {
+      const openRide = makeRide('ride-cached-driver', {
+        origin: 'UTFPR Sede',
+        destination: 'Terminal Guadalupe',
+        status: 'open',
+      });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockRejectedValue(new Error('Sem conexão'));
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const openGroup = fixture.nativeElement.querySelector(
+        '[data-testid="group-open"]',
+      ) as HTMLElement;
+      expect(openGroup).toBeTruthy();
+      expect(openGroup.textContent).toContain('UTFPR Sede');
+      expect(openGroup.textContent).toContain('Terminal Guadalupe');
+    });
+
+    it('mantém a última carona confirmada e o PIN de embarque visíveis na aba Como passageiro após queda de rede (CA1, CA4)', async () => {
+      const acceptedReq = makePassengerRequest('req-confirmed-offline', {
+        status: 'accepted',
+        pin_code: '4829',
+        ride: makeRide('ride-conf', {
+          origin: 'Campus Ecoville',
+          destination: 'Shopping Estação',
+          status: 'open',
+        }),
+      });
+      passengerRequestsSignal.set([acceptedReq]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // Simula perda de rede e falha na tentativa de recarga ao trocar para a aba passageiro
+      window.dispatchEvent(new Event('offline'));
+      loadPassengerRequestsMock.mockRejectedValue(new Error('Sem conexão'));
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="passenger-load-error"]'),
+      ).toBeNull();
+      const card = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-request-card-req-confirmed-offline"]',
+      ) as HTMLElement;
+      expect(card).toBeTruthy();
+      expect(card.textContent).toContain('Reserva Confirmada');
+      expect(card.textContent).toContain('Campus Ecoville');
+      expect(card.textContent).toContain('Shopping Estação');
+      const pin = card.querySelector('[data-testid="boarding-pin-code"]') as HTMLElement;
+      expect(pin).toBeTruthy();
+      expect(pin.textContent?.trim()).toBe('4829');
+    });
+
+    it('exibe listagem em cache, última carona confirmada e PIN ao abrir /rides já offline (CA4)', async () => {
+      const cachedRide = makeRide('ride-open-cached', {
+        origin: 'Campus Curitiba',
+        destination: 'Batel',
+        status: 'open',
+      });
+      const cachedAccepted = makePassengerRequest('req-cached-accepted', {
+        status: 'accepted',
+        pin_code: '7391',
+        ride: makeRide('ride-a-cached', {
+          origin: 'UTFPR Neoville',
+          destination: 'Centro',
+          status: 'open',
+        }),
+      });
+
+      loadMyRidesMock.mockImplementation(async () => {
+        myRidesSignal.set([cachedRide]);
+        openRidesSignal.set([cachedRide]);
+        return [cachedRide];
+      });
+      loadPassengerRequestsMock.mockImplementation(async () => {
+        passengerRequestsSignal.set([cachedAccepted]);
+        return [cachedAccepted];
+      });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Campus Curitiba');
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const card = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-request-card-req-cached-accepted"]',
+      ) as HTMLElement;
+      expect(card).toBeTruthy();
+      expect(card.textContent).toContain('UTFPR Neoville');
+      expect(
+        card.querySelector('[data-testid="boarding-pin-code"]')?.textContent?.trim(),
+      ).toBe('7391');
+    });
+  });
 });

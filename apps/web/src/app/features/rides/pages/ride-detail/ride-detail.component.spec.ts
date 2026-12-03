@@ -7,6 +7,7 @@ import { routes } from '../../../../app.routes';
 import { Ride } from '../../../../core/models/ride.model';
 import { User } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
@@ -49,6 +50,7 @@ describe('RideDetailComponent', () => {
     let routerNavigateSpy: ReturnType<typeof vi.fn>;
     let currentUserSignal: ReturnType<typeof signal<User | null>>;
     let passengerRequestsSignal: ReturnType<typeof signal<PassengerRideRequest[]>>;
+    let isOfflineSignal: ReturnType<typeof signal<boolean>>;
     let loadPassengerRequestsSpy: ReturnType<typeof vi.fn<() => Promise<PassengerRideRequest[]>>>;
     let createRequestSpy: ReturnType<typeof vi.fn<(ride: Ride) => Promise<unknown>>>;
 
@@ -63,6 +65,7 @@ describe('RideDetailComponent', () => {
         created_at: '2026-01-01T00:00:00Z',
       });
       passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
+      isOfflineSignal = signal(false);
       loadPassengerRequestsSpy = vi.fn<() => Promise<PassengerRideRequest[]>>().mockResolvedValue([]);
       createRequestSpy = vi.fn<(ride: Ride) => Promise<unknown>>();
 
@@ -88,6 +91,12 @@ describe('RideDetailComponent', () => {
             provide: AuthService,
             useValue: {
               currentUser: currentUserSignal.asReadonly(),
+            },
+          },
+          {
+            provide: NetworkStatusService,
+            useValue: {
+              isOffline: isOfflineSignal.asReadonly(),
             },
           },
           {
@@ -236,6 +245,59 @@ describe('RideDetailComponent', () => {
       await fixture.whenStable();
 
       expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/login');
+    });
+
+    it('deve manter estado de erro quando Tentar novamente ocorre offline e carona não está em cache (CA4)', async () => {
+      isOfflineSignal.set(true);
+      getRideByIdSpy.mockResolvedValue(null);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'error',
+        rideId: 'ride-123',
+      });
+      fixture.detectChanges();
+
+      const retryButton = fixture.nativeElement.querySelector('[data-testid="retry-btn"]') as HTMLButtonElement;
+      retryButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(routerNavigateByUrlSpy).not.toHaveBeenCalledWith('/not-found');
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="ride-error-state"]')).toBeTruthy();
+    });
+
+    it('deve manter os detalhes da carona e a reserva confirmada visíveis quando a rede cai (CA1, CA4)', () => {
+      passengerRequestsSignal.set([
+        {
+          id: 'req-1',
+          ride_id: 'ride-123',
+          passenger_id: 'user-1',
+          status: 'accepted',
+          pin_code: '4829',
+          expires_at: '2026-12-10T16:00:00Z',
+          created_at: '2026-12-01T10:00:00Z',
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide(),
+      });
+      fixture.detectChanges();
+
+      isOfflineSignal.set(true);
+      window.dispatchEvent(new Event('offline'));
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('UTFPR Campus Curitiba');
+      expect(compiled.textContent).toContain('Terminal Guadalupe');
+      expect(
+        compiled.querySelector('[data-testid="active-request-badge"]')?.textContent?.trim(),
+      ).toBe('Reserva Confirmada');
     });
 
     it('deve redirecionar para /not-found quando Tentar novamente encontrar carona restrita por RN08', async () => {
@@ -481,6 +543,59 @@ describe('RideDetailComponent', () => {
 
       expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/login');
     });
+
+    it('deve manter estado de erro quando Tentar novamente ocorre offline e carona não está em cache (CA4)', async () => {
+      isOfflineSignal.set(true);
+      getRideByIdSpy.mockResolvedValue(null);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'error',
+        rideId: 'ride-123',
+      });
+      fixture.detectChanges();
+
+      const retryButton = fixture.nativeElement.querySelector('[data-testid="retry-btn"]') as HTMLButtonElement;
+      retryButton.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(routerNavigateByUrlSpy).not.toHaveBeenCalledWith('/not-found');
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="ride-error-state"]')).toBeTruthy();
+    });
+
+    it('deve manter os detalhes da carona e a reserva confirmada visíveis quando a rede cai (CA1, CA4)', () => {
+      passengerRequestsSignal.set([
+        {
+          id: 'req-1',
+          ride_id: 'ride-123',
+          passenger_id: 'user-1',
+          status: 'accepted',
+          pin_code: '4829',
+          expires_at: '2026-12-10T16:00:00Z',
+          created_at: '2026-12-01T10:00:00Z',
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide(),
+      });
+      fixture.detectChanges();
+
+      isOfflineSignal.set(true);
+      window.dispatchEvent(new Event('offline'));
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('UTFPR Campus Curitiba');
+      expect(compiled.textContent).toContain('Terminal Guadalupe');
+      expect(
+        compiled.querySelector('[data-testid="active-request-badge"]')?.textContent?.trim(),
+      ).toBe('Reserva Confirmada');
+    });
   });
 
   describe('roteamento /rides/:id', () => {
@@ -550,6 +665,25 @@ describe('RideDetailComponent', () => {
       expect(component).toBeInstanceOf(RideDetailComponent);
       expect(getRideByIdSpy).toHaveBeenCalledWith('ride-123');
       expect(harness.routeNativeElement?.textContent).toContain('UTFPR Campus Curitiba');
+    });
+
+    it('deve exibir detalhes da carona em cache ao abrir /rides/:id já offline (CA4)', async () => {
+      authServiceMock.isAuthenticated = () => true;
+      authServiceMock.currentUser.set({
+        id: 'user-1',
+        name: 'Carlos',
+        email: 'carlos@utfpr.edu.br',
+        gender: 'male',
+        created_at: '2026-01-01T00:00:00Z',
+      });
+      getRideByIdSpy.mockResolvedValue(createRide());
+
+      const harness = await RouterTestingHarness.create();
+      const component = await harness.navigateByUrl('/rides/ride-123', RideDetailComponent);
+
+      expect(component).toBeInstanceOf(RideDetailComponent);
+      expect(harness.routeNativeElement?.textContent).toContain('UTFPR Campus Curitiba');
+      expect(harness.routeNativeElement?.textContent).toContain('Terminal Guadalupe');
     });
   });
 });

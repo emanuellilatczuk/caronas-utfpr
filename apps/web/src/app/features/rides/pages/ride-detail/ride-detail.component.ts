@@ -12,6 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { RideStatus } from '../../../../core/models/ride.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { resolveRideDetail, RideDetailResolution } from '../../resolvers/ride-detail.resolver';
@@ -37,6 +38,7 @@ export class RideDetailComponent implements OnInit {
   private readonly rideService = inject(RideService);
   private readonly rideRequestService = inject(RideRequestService);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
 
   readonly resolution = input<RideDetailResolution | null>(null);
 
@@ -150,6 +152,7 @@ export class RideDetailComponent implements OnInit {
         rideId,
         this.rideService,
         this.authService.currentUser()?.gender,
+        this.networkStatus.isOffline(),
       );
 
       if (result.status === 'redirect') {

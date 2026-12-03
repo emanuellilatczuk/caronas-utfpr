@@ -95,10 +95,13 @@ export class MyRidesComponent implements OnInit {
   }
 
   private async loadDriverRides(): Promise<void> {
+    this.loadError.set(null);
     try {
       await this.rideService.loadMyRides();
     } catch {
-      this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
+      if (this.myRides().length === 0) {
+        this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
+      }
       return;
     } finally {
       this.loading.set(false);
@@ -125,10 +128,11 @@ export class MyRidesComponent implements OnInit {
   }
 
   private async loadPassengerRequests(): Promise<void> {
+    this.passengerLoadError.set(null);
     try {
       await this.rideRequestService.loadPassengerRequests();
     } catch (error: unknown) {
-      if (!(error instanceof SessionExpiredError)) {
+      if (!(error instanceof SessionExpiredError) && this.passengerRequests().length === 0) {
         this.passengerLoadError.set(
           'Não foi possível carregar suas solicitações. Tente novamente.',
         );
