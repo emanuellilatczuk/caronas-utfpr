@@ -45,7 +45,7 @@ describe('NotificationService', () => {
 
     requests.forEach((req, index) => {
       expect(req.request.method).toBe('POST');
-      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      expect(req.request.headers.get('Prefer')).toBe('return=minimal');
       const body = req.request.body as Record<string, unknown>;
       expect(body).toMatchObject({
         user_id: index === 0 ? 'passenger-1' : 'passenger-2',
@@ -80,7 +80,7 @@ describe('NotificationService', () => {
 
     const req = httpTesting.expectOne(notificationsUrl);
     expect(req.request.method).toBe('POST');
-    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    expect(req.request.headers.get('Prefer')).toBe('return=minimal');
     const body = req.request.body as Record<string, unknown>;
     expect(body).toMatchObject({
       user_id: 'driver-1',
@@ -91,9 +91,8 @@ describe('NotificationService', () => {
     expect(body['message']).toContain('Maria Silva');
     expect(typeof body['created_at']).toBe('string');
 
-    req.flush([{ id: 'notif-1', ...body }]);
+    req.flush(null);
     const result = await promise;
-    expect(result.id).toBe('notif-1');
     expect(result.type).toBe('request_received');
   });
 
@@ -102,7 +101,7 @@ describe('NotificationService', () => {
 
     const req = httpTesting.expectOne(notificationsUrl);
     expect(req.request.method).toBe('POST');
-    expect(req.request.headers.get('Prefer')).toBe('return=representation');
+    expect(req.request.headers.get('Prefer')).toBe('return=minimal');
     const body = req.request.body as Record<string, unknown>;
     expect(body).toMatchObject({
       user_id: 'passenger-1',

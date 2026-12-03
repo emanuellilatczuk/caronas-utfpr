@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
+import { RideRequest } from '../models/ride-request.model';
 import { Ride } from '../models/ride.model';
 import { User } from '../models/user.model';
 import { AuthService } from './auth.service';
@@ -209,6 +210,26 @@ describe('RideRequestService', () => {
 
       await expect(promise).rejects.toBeInstanceOf(SessionExpiredError);
       expect(notificationServiceMock.notifyRequestReceived).not.toHaveBeenCalled();
+    });
+
+    it('conclui criação da solicitação mesmo se a notificação falhar sem ser 401', async () => {
+      notificationServiceMock.notifyRequestReceived.mockRejectedValueOnce(new Error('RLS 403'));
+      const promise = service.createRequest(sampleRide);
+
+      const req = httpTesting.expectOne(requestsUrl);
+      const createdRow: RideRequest = {
+        id: 'req-notif-fail',
+        ride_id: 'ride-1',
+        passenger_id: 'passenger-1',
+        status: 'pending',
+        expires_at: '2026-12-06T12:00:00.000Z',
+        created_at: '2026-12-05T12:00:00.000Z',
+        validated_at: null,
+      };
+      req.flush([createdRow]);
+
+      await expect(promise).resolves.toEqual(createdRow);
+      expect(service.passengerRequests().some((r) => r.id === 'req-notif-fail')).toBe(true);
     });
   });
 

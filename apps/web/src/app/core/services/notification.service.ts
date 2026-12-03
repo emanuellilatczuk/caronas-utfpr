@@ -74,9 +74,9 @@ export class NotificationService {
     };
 
     return this.http
-      .post<Notification[]>(`${this.restUrl}/notifications`, payload, {
-        headers: { Prefer: 'return=representation' },
+      .post<Notification[] | null>(`${this.restUrl}/notifications`, payload, {
+        headers: { Prefer: 'return=minimal' },
       })
-      .pipe(map((rows) => rows[0]));
+      .pipe(map((rows) => rows?.[0] ?? { id: '', ...payload }));
   }
 }

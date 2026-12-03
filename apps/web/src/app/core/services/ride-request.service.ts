@@ -80,7 +80,9 @@ export class RideRequestService {
       const created = rows[0];
       const enriched: PassengerRideRequest = { ...created, ride };
       this.passengerRequestsSignal.update((current) => [enriched, ...current]);
-      await this.notificationService.notifyRequestReceived(ride, user.name);
+      await this.notifySafely(() =>
+        this.notificationService.notifyRequestReceived(ride, user.name),
+      );
       return created;
     } catch (error) {
       throw mapRequestHttpError(error, CREATE_REQUEST_ERROR_MESSAGE);
@@ -166,7 +168,9 @@ export class RideRequestService {
 
     try {
       const updated = await this.patchRequestStatus(requestId, 'rejected');
-      await this.notificationService.notifyRequestRejected(ride, updated.passenger_id);
+      await this.notifySafely(() =>
+        this.notificationService.notifyRequestRejected(ride, updated.passenger_id),
+      );
       this.updateDriverRequestInSignal(ride.id, requestId, { ...updated, status: 'rejected' });
       return updated;
     } catch (error) {
@@ -183,7 +187,10 @@ export class RideRequestService {
     try {
       const updated = await this.patchRequestStatus(request.id, 'cancelled');
       if (request.status === 'accepted' && request.ride) {
-        await this.notificationService.notifyBookingCancelled(request.ride, user.name);
+        const ride = request.ride;
+        await this.notifySafely(() =>
+          this.notificationService.notifyBookingCancelled(ride, user.name),
+        );
       }
       this.passengerRequestsSignal.update((current) =>
         current.map((item) =>
@@ -217,6 +224,16 @@ export class RideRequestService {
       return isValid;
     } catch (error) {
       throw mapRequestHttpError(error, VALIDATE_PIN_ERROR_MESSAGE);
+    }
+  }
+
+  private async notifySafely(operation: () => Promise<unknown>): Promise<void> {
+    try {
+      await operation();
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        throw error;
+      }
     }
   }
 

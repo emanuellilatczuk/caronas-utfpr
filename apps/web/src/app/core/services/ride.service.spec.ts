@@ -839,14 +839,14 @@ describe('RideService', () => {
         'passenger-1',
         'passenger-2',
       ]);
-      notifReqs.forEach((r, idx) => {
+      notifReqs.forEach((r) => {
         expect(r.request.method).toBe('POST');
         expect((r.request.body as Record<string, unknown>)['type']).toBe('ride_cancelled');
         expect((r.request.body as Record<string, unknown>)['ride_id']).toBe(
           'ride-with-2-passengers',
         );
-        expect(r.request.headers.get('Prefer')).toBe('return=representation');
-        r.flush([{ id: `notif-${idx + 1}`, ...r.request.body }]);
+        expect(r.request.headers.get('Prefer')).toBe('return=minimal');
+        r.flush(null);
       });
 
       const result = await cancelPromise;
