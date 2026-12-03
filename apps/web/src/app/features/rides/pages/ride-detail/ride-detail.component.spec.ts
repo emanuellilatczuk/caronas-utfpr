@@ -7,7 +7,9 @@ import { routes } from '../../../../app.routes';
 import { Ride } from '../../../../core/models/ride.model';
 import { User } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
+import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
 import { RideDetailResolution } from '../../resolvers/ride-detail.resolver';
 import { RideDetailComponent } from './ride-detail.component';
 
@@ -44,7 +46,11 @@ describe('RideDetailComponent', () => {
     let getRideByIdSpy: ReturnType<typeof vi.fn<(id: string) => Promise<Ride | null>>>;
     let locationBackSpy: ReturnType<typeof vi.fn<() => void>>;
     let routerNavigateByUrlSpy: ReturnType<typeof vi.fn<(url: string) => Promise<boolean>>>;
+    let routerNavigateSpy: ReturnType<typeof vi.fn>;
     let currentUserSignal: ReturnType<typeof signal<User | null>>;
+    let passengerRequestsSignal: ReturnType<typeof signal<PassengerRideRequest[]>>;
+    let loadPassengerRequestsSpy: ReturnType<typeof vi.fn<() => Promise<PassengerRideRequest[]>>>;
+    let createRequestSpy: ReturnType<typeof vi.fn<(ride: Ride) => Promise<unknown>>>;
 
     beforeEach(async () => {
       getRideByIdSpy = vi.fn<(id: string) => Promise<Ride | null>>();
@@ -56,6 +62,9 @@ describe('RideDetailComponent', () => {
         gender: 'male',
         created_at: '2026-01-01T00:00:00Z',
       });
+      passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
+      loadPassengerRequestsSpy = vi.fn<() => Promise<PassengerRideRequest[]>>().mockResolvedValue([]);
+      createRequestSpy = vi.fn<(ride: Ride) => Promise<unknown>>();
 
       await TestBed.configureTestingModule({
         imports: [RideDetailComponent],
@@ -65,6 +74,14 @@ describe('RideDetailComponent', () => {
             provide: RideService,
             useValue: {
               getRideById: getRideByIdSpy,
+            },
+          },
+          {
+            provide: RideRequestService,
+            useValue: {
+              passengerRequests: passengerRequestsSignal.asReadonly(),
+              loadPassengerRequests: loadPassengerRequestsSpy,
+              createRequest: createRequestSpy,
             },
           },
           {
@@ -84,6 +101,7 @@ describe('RideDetailComponent', () => {
 
       const router = TestBed.inject(Router);
       routerNavigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      routerNavigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     });
 
     it('deve exibir todos os detalhes da carona, veículo sem placa, motorista sem contato e botão Voltar (CA1)', () => {
@@ -265,6 +283,204 @@ describe('RideDetailComponent', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('Campus Cornélio Procópio');
       expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Campus Curitiba');
     });
+
+    it('deve exibir botão Pedir Carona apenas para carona open com vagas, usuário não motorista e sem solicitação ativa (CA1)', () => {
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide({ status: 'open', available_seats: 2, driver_id: 'driver-1' }),
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const requestBtn = compiled.querySelector('[data-testid="request-ride-btn"]') as HTMLButtonElement | null;
+      expect(requestBtn).toBeTruthy();
+      expect(requestBtn?.textContent).toContain('Pedir Carona');
+      expect(loadPassengerRequestsSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('deve ocultar botão Pedir Carona quando o usuário for o motorista da carona (CA1)', () => {
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide({ driver_id: 'user-1', status: 'open', available_seats: 2 }),
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+      expect(compiled.querySelector('[data-testid="active-request-badge"]')).toBeNull();
+    });
+
+    it('deve ocultar botão Pedir Carona quando carona não estiver open ou não tiver vagas (CA1)', () => {
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide({ status: 'open', available_seats: 0 }),
+      });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide({ status: 'in_progress', available_seats: 2 }),
+      });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+    });
+
+    it('deve ocultar Pedir Carona e exibir badge Solicitação Pendente com link para /rides?tab=passenger quando houver solicitação pending (CA1)', () => {
+      const ride = createRide();
+      passengerRequestsSignal.set([
+        {
+          id: 'req-1',
+          ride_id: ride.id,
+          passenger_id: 'user-1',
+          status: 'pending',
+          expires_at: '2026-12-10T12:00:00Z',
+          created_at: '2026-12-03T10:00:00Z',
+          ride,
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+
+      const badge = compiled.querySelector('[data-testid="active-request-badge"]');
+      expect(badge).toBeTruthy();
+      expect(badge?.textContent).toContain('Solicitação Pendente');
+
+      const link = compiled.querySelector('[data-testid="track-request-link"]') as HTMLAnchorElement | null;
+      expect(link).toBeTruthy();
+      expect(link?.getAttribute('href')).toBe('/rides?tab=passenger');
+    });
+
+    it('deve ocultar Pedir Carona e exibir badge Reserva Confirmada com link para /rides?tab=passenger quando houver solicitação accepted (CA1)', () => {
+      const ride = createRide();
+      passengerRequestsSignal.set([
+        {
+          id: 'req-2',
+          ride_id: ride.id,
+          passenger_id: 'user-1',
+          status: 'accepted',
+          expires_at: '2026-12-10T12:00:00Z',
+          created_at: '2026-12-03T10:00:00Z',
+          ride,
+        },
+      ]);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+
+      const badge = compiled.querySelector('[data-testid="active-request-badge"]');
+      expect(badge).toBeTruthy();
+      expect(badge?.textContent).toContain('Reserva Confirmada');
+
+      const link = compiled.querySelector('[data-testid="track-request-link"]') as HTMLAnchorElement | null;
+      expect(link).toBeTruthy();
+      expect(link?.getAttribute('href')).toBe('/rides?tab=passenger');
+    });
+
+    it('deve solicitar carona, bloquear duplo clique durante o envio e redirecionar para /rides?tab=passenger (CA1, CA13)', async () => {
+      const ride = createRide();
+      let resolveRequest!: () => void;
+      createRequestSpy.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveRequest = resolve;
+          }),
+      );
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector('[data-testid="request-ride-btn"]') as HTMLButtonElement;
+      requestBtn.click();
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(true);
+      requestBtn.click();
+      expect(createRequestSpy).toHaveBeenCalledTimes(1);
+      expect(createRequestSpy).toHaveBeenCalledWith(ride);
+
+      resolveRequest();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(routerNavigateSpy).toHaveBeenCalledWith(['/rides'], {
+        queryParams: { tab: 'passenger' },
+      });
+    });
+
+    it('deve exibir mensagem de vaga esgotada e recarregar os dados da carona quando ocorrer concorrência na última vaga (CA12)', async () => {
+      const ride = createRide({ available_seats: 1 });
+      const updatedRide = createRide({ available_seats: 0 });
+      createRequestSpy.mockRejectedValue(new Error('Esta carona não possui mais vagas disponíveis'));
+      getRideByIdSpy.mockResolvedValue(updatedRide);
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector('[data-testid="request-ride-btn"]') as HTMLButtonElement;
+      requestBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+      expect(getRideByIdSpy).toHaveBeenCalledWith(ride.id);
+      expect(compiled.querySelector('[data-testid="request-error"]')?.textContent).toContain(
+        'Esta carona não possui mais vagas disponíveis',
+      );
+      expect(compiled.querySelector('[data-testid="ride-seats"]')?.textContent).toContain('0/3');
+      expect(compiled.querySelector('[data-testid="request-ride-btn"]')).toBeNull();
+    });
+
+    it('deve preservar estado anterior e exibir erro claro em falha de rede ao solicitar carona (CA13)', async () => {
+      const ride = createRide();
+      createRequestSpy.mockRejectedValue(new Error('Não foi possível solicitar a carona. Tente novamente.'));
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector('[data-testid="request-ride-btn"]') as HTMLButtonElement;
+      requestBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
+      expect(compiled.querySelector('[data-testid="request-error"]')?.textContent).toContain(
+        'Não foi possível solicitar a carona. Tente novamente.',
+      );
+      expect(requestBtn.disabled).toBe(false);
+    });
+
+    it('deve redirecionar para /login quando ocorrer SessionExpiredError ao solicitar carona (CA13)', async () => {
+      const ride = createRide();
+      createRequestSpy.mockRejectedValue(new SessionExpiredError());
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', { status: 'loaded', ride });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector('[data-testid="request-ride-btn"]') as HTMLButtonElement;
+      requestBtn.click();
+      await fixture.whenStable();
+
+      expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/login');
+    });
   });
 
   describe('roteamento /rides/:id', () => {
@@ -294,6 +510,14 @@ describe('RideDetailComponent', () => {
             provide: RideService,
             useValue: {
               getRideById: getRideByIdSpy,
+            },
+          },
+          {
+            provide: RideRequestService,
+            useValue: {
+              passengerRequests: signal<PassengerRideRequest[]>([]).asReadonly(),
+              loadPassengerRequests: vi.fn().mockResolvedValue([]),
+              createRequest: vi.fn(),
             },
           },
         ],

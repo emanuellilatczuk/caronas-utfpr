@@ -142,7 +142,7 @@
 
 ---
 
-### US05 — Solicitação, Confirmação e Validação de Embarque via PIN · `Must Have` · `M` · Status: `Ready`
+### US05 — Solicitação, Confirmação e Validação de Embarque via PIN · `Must Have` · `M` · Status: `Done`
 
 **Como** Passageiro autenticado,  
 **eu quero** solicitar uma vaga em uma carona aberta, acompanhar o aceite do motorista, obter o PIN de confirmação de embarque e validar meu início de viagem,  
@@ -158,7 +158,7 @@
 - [ ] **Dado** que possuo reserva confirmada com PIN gerado, **quando** cancelo a reserva antes do horário de saída, **então** minha reserva transita para "Cancelada", a vaga do veículo é automaticamente incrementada (+1 vaga) e o Motorista é notificado.
 - [ ] **Dado** que visualizo uma carona com apenas 1 vaga restante, **quando** envio a solicitação mas outro usuário concluiu a confirmação no mesmo instante, **então** o sistema bloqueia a ação com a mensagem "Esta carona não possui mais vagas disponíveis".
 - [ ] **Dado** que enviei uma solicitação de carona que está pendente de resposta do Motorista, **quando** decido desistir da espera, **então** o sistema permite cancelar a solicitação com 1 clique a qualquer momento antes do aceite, liberando-me imediatamente para buscar ou solicitar outra vaga.
-- [ ] **Dado** que uma solicitação de carona foi enviada, **quando** o prazo dinâmico de resposta proporcional expira sem manifestação do Motorista (24h para viagens em >48h; 6h para viagens entre 24h e 48h; 1h para viagens em <12h; 15min para viagens em <2h), **então** o sistema expira automaticamente a solicitação ("Expirada"), notifica o Passageiro e o libera para novas solicitações.
+- [ ] **Dado** que uma solicitação de carona foi enviada, **quando** o prazo dinâmico de resposta proporcional expira sem manifestação do Motorista (>48h para viagens com partida em mais de 48h → limite de 24h; 12h a 48h → limite de 6h; 2h a 12h → limite de 1h; <2h → limite de 15min), **então** o sistema expira automaticamente a solicitação ("Expirada"), notifica o Passageiro e o libera para novas solicitações.
 
 **Regras relacionadas:** RN12, RN13, RN14, RN15, RN22
 
@@ -264,7 +264,7 @@
 | **RN19** | **Unicidade e Momento de Avaliação:** Cada participante pode avaliar a contraparte apenas uma vez por viagem e estritamente após o status da carona ser "Concluída". |
 | **RN20** | **Atualização da Reputação:** A nota média de avaliação do perfil é recalculada e atualizada automaticamente a cada nova avaliação concluída. |
 | **RN21** | **Gratuidade do Serviço:** É vedada qualquer funcionalidade de estipulação de preços, cobrança de passagens ou intermediador financeiro no aplicativo. Qualquer contribuição financeira eventual entre os ocupantes ocorre por deliberação privada e externa à plataforma, sem qualquer responsabilidade ou controle por parte do sistema. |
-| **RN22** | **Prazo Dinâmico de Resposta e Expiração:** Solicitações de carona possuem tempo limite para resposta pelo motorista proporcional à proximidade da partida: carona em >48h (limite de 24h); entre 24h e 48h (limite de 6h); em <12h (limite de 1h); e em <2h (limite de 15min). O motorista é notificado com o tempo restante para resposta. Caso o prazo expire sem aceite ou recusa, a solicitação caduca automaticamente ("Expirada"), notificando o passageiro e desimpedindo-o. O passageiro tem a garantia de cancelamento livre da solicitação pendente a qualquer momento antes do aceite com 1 clique. |
+| **RN22** | **Prazo Dinâmico de Resposta e Expiração:** Solicitações de carona possuem tempo limite para resposta pelo motorista proporcional à proximidade da partida: carona em >48h (limite de 24h); entre 12h e 48h (limite de 6h); entre 2h e 12h (limite de 1h); e em <2h (limite de 15min). O motorista é notificado com o tempo restante para resposta. Caso o prazo expire sem aceite ou recusa, a solicitação caduca automaticamente ("Expirada"), notificando o passageiro e desimpedindo-o. O passageiro tem a garantia de cancelamento livre da solicitação pendente a qualquer momento antes do aceite com 1 clique. |
 
 ---
 

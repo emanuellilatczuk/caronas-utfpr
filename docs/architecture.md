@@ -398,12 +398,11 @@ erDiagram
 | :------ | :--- | :---- | :-------------- | :---------------- |
 | `auth` | `/login` | `guestGuard` | `AuthService` | US01 |
 | `auth` | `/register` | `guestGuard` | `AuthService` | US01 |
-| `rides` | `/home` (busca e feed de caronas) | `authGuard` | `RideService` | US03, US04 |
+| `rides` | `/home` (busca e feed de caronas) | `authGuard` | `RideService`, `RideRequestService` | US03, US04, US05 |
 | `rides` | `/rides/new` (ofertar carona; aviso inline caso não tenha veículo — CA10) | `authGuard` | `RideService` | US03 |
 | `rides` | `/rides/:id` (detalhes da carona, com `rideDetailResolver`) | `authGuard` | `RideService`, `RideRequestService` | US04, US05, US09 |
-| `rides` | `/rides` (aba Caronas: "Como passageiro" e "Como motorista", por status) | `authGuard` | `RideService`, `RideRequestService` | US03, US05 |
+| `rides` | `/rides` (aba Caronas: "Como passageiro" com PIN/cancelamentos e "Como motorista" com solicitações, PIN, iniciar/finalizar) | `authGuard` | `RideService`, `RideRequestService` | US03, US05 |
 | `rides` | `/history` (histórico de caronas concluídas e canceladas) | `authGuard` | `RideService` | US03, US07 |
-| `rides` | `/rides/:id/boarding` (embarque: passageiro vê o PIN; motorista digita o PIN) | `authGuard` | `RideRequestService` | US05 |
 | `reviews` | `/rides/:id/review` (avaliação pós-viagem) | `authGuard` | `ReviewService` | US07 |
 | `notifications` | `/notifications` (central de notificações) | `authGuard` | `NotificationService` | RN09, RN15, RN22 |
 | `vehicles` | `/profile/vehicles` (gestão de veículos) | `authGuard` | `VehicleService` | US02 |
@@ -423,6 +422,7 @@ erDiagram
 | 2026-10-29 | 1.1.0 | Revisão cruzada da Entrega 1: `vehicles.seats`; `ride_requests.expires_at` e status `expired`; entidade `notifications` e regra de expiração; `role` removido de `users` (Motorista derivado do veículo); nota média calculada; features `profile`, `reviews` e `notifications`; novas rotas (Caronas, histórico, embarque, avaliação, notificações). |
 | 2026-12-01 | 1.2.0 | Entrega 3, troca do json-server pelo Supabase: dados pela REST do Supabase com o `HttpClient` e SDK só para login (§2, §2.1); `supabase/schema.sql` na estrutura (§3); `users` espelha `auth.users`; `phone` sai de `users`; PIN movido para `ride_request_pins`; coluna dona marcada no ER (§5.2); regras por linha em português (§5.4). |
 | 2026-12-03 | 1.2.1 | Consolidação das rotas `/rides/:id` (com `rideDetailResolver`) e `/not-found` / `**` na seção §6 após implementação da US09 (#32). |
+| 2026-12-03 | 1.2.2 | Atualização da seção §6 após implementação da US05 (#4): fluxo de solicitação em `/home` e `/rides/:id` via `RideRequestService`, e embarque/validação de PIN consolidados em `/rides` (sem rota `/rides/:id/boarding`). |
 
 ---
 

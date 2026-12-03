@@ -79,14 +79,269 @@
       </div>
 
       @if (activeTab() === 'passenger') {
-        <div
-          data-testid="passenger-placeholder"
-          class="rounded-2xl bg-fundo px-5 py-8 text-center"
-        >
-          <p class="font-body text-[13px] text-texto-suave">
-            Suas solicitações e reservas como passageiro aparecerão aqui em breve.
+        @if (passengerLoading()) {
+          <p class="py-8 text-center font-body text-[13px] text-texto-suave">
+            Carregando solicitações...
           </p>
-        </div>
+        } @else if (passengerLoadError()) {
+          <div role="alert" data-testid="passenger-load-error" class="rounded-2xl bg-fundo p-5 text-center">
+            <p class="font-body text-[13px] font-medium text-perigo">{{ passengerLoadError() }}</p>
+          </div>
+        } @else if (passengerRequests().length === 0) {
+          <div
+            data-testid="empty-passenger-requests"
+            class="space-y-4 rounded-2xl bg-fundo px-5 py-8 text-center"
+          >
+            <p class="font-body text-[13px] font-medium text-texto">
+              Você ainda não possui solicitações de carona.
+            </p>
+            <a
+              routerLink="/home"
+              class="inline-flex items-center justify-center rounded-xl bg-primaria px-5 py-3 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover"
+            >
+              Buscar caronas
+            </a>
+          </div>
+        } @else {
+          <div class="space-y-6">
+            @if (passengerActionError() && !requestPendingCancel()) {
+              <div
+                role="alert"
+                data-testid="passenger-action-error"
+                class="rounded-2xl border border-perigo/20 bg-perigo/10 p-4"
+              >
+                <p class="font-caption text-[11px] font-medium text-perigo">
+                  {{ passengerActionError() }}
+                </p>
+              </div>
+            }
+
+            @if (activePassengerRequests().length > 0) {
+              <section
+                data-testid="passenger-group-active"
+                class="space-y-3"
+                aria-label="Solicitações e reservas ativas"
+              >
+                @for (request of activePassengerRequests(); track request.id) {
+                  <article
+                    [attr.data-testid]="'passenger-request-card-' + request.id"
+                    class="space-y-3.5 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm sm:p-5"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      @if (request.status === 'pending') {
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-full bg-primaria/10 px-3 py-1 font-caption text-[11px] font-semibold text-primaria"
+                        >
+                          Solicitação Pendente
+                        </span>
+                      } @else if (isPassengerRequestInProgress(request)) {
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-full bg-primaria/10 px-3 py-1 font-caption text-[11px] font-semibold text-primaria"
+                        >
+                          <span class="h-1.5 w-1.5 rounded-full bg-primaria"></span>
+                          Em andamento
+                        </span>
+                      } @else {
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-full bg-sucesso/15 px-3 py-1 font-caption text-[11px] font-semibold text-sucesso"
+                        >
+                          Reserva Confirmada
+                        </span>
+                      }
+
+                      @if (request.ride?.departure_time) {
+                        <span
+                          class="inline-flex items-center gap-1 font-caption text-[11px] font-semibold text-texto-suave"
+                        >
+                          {{ request.ride?.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (request.ride) {
+                      <div>
+                        <p class="font-subhead text-[15px] font-bold text-texto">
+                          {{ request.ride.origin }} → {{ request.ride.destination }}
+                        </p>
+                        @if (request.ride.driver?.name) {
+                          <p class="mt-0.5 font-body text-[12px] text-texto-suave">
+                            Motorista: {{ request.ride.driver?.name }}
+                          </p>
+                        }
+                      </div>
+                    }
+
+                    @if (request.status === 'accepted') {
+                      @if (getPinCode(request); as pinCode) {
+                        <div class="rounded-xl bg-primaria/5 px-4 py-3 text-center">
+                          <p
+                            class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+                          >
+                            PIN de embarque
+                          </p>
+                          <p
+                            data-testid="boarding-pin-code"
+                            class="mt-1 font-display text-2xl font-bold tracking-[0.25em] text-primaria"
+                          >
+                            {{ pinCode }}
+                          </p>
+                        </div>
+                      }
+                    }
+
+                    @if (request.status === 'pending') {
+                      <button
+                        type="button"
+                        data-testid="cancel-pending-request-btn"
+                        [disabled]="cancellingRequestId() === request.id"
+                        (click)="cancelPendingRequest(request)"
+                        class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
+                      >
+                        @if (cancellingRequestId() === request.id) {
+                          Cancelando...
+                        } @else {
+                          Cancelar Solicitação
+                        }
+                      </button>
+                    } @else if (
+                      request.status === 'accepted' && !isPassengerRequestInProgress(request)
+                    ) {
+                      <button
+                        type="button"
+                        data-testid="cancel-accepted-request-btn"
+                        [disabled]="cancellingRequestId() === request.id"
+                        (click)="requestPassengerCancel(request)"
+                        class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
+                      >
+                        Cancelar Reserva
+                      </button>
+                    }
+                  </article>
+                }
+              </section>
+            }
+
+            @if (completedPassengerRequests().length > 0) {
+              <section
+                data-testid="passenger-group-completed"
+                class="space-y-3"
+                aria-labelledby="heading-passenger-completed"
+              >
+                <h2
+                  id="heading-passenger-completed"
+                  class="font-heading text-[15px] font-bold text-texto"
+                >
+                  Concluídas
+                </h2>
+
+                @for (request of completedPassengerRequests(); track request.id) {
+                  <article
+                    [attr.data-testid]="'passenger-request-card-' + request.id"
+                    class="space-y-2.5 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm sm:p-5"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto-suave"
+                      >
+                        Concluída
+                      </span>
+
+                      @if (request.ride?.departure_time) {
+                        <span
+                          class="inline-flex items-center gap-1 font-caption text-[11px] font-semibold text-texto-suave"
+                        >
+                          {{ request.ride?.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (request.ride) {
+                      <div>
+                        <p class="font-subhead text-[15px] font-bold text-texto">
+                          {{ request.ride.origin }} → {{ request.ride.destination }}
+                        </p>
+                        @if (request.ride.driver?.name) {
+                          <p class="mt-0.5 font-body text-[12px] text-texto-suave">
+                            Motorista: {{ request.ride.driver?.name }}
+                          </p>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </section>
+            }
+
+            @if (historyPassengerRequests().length > 0) {
+              <section
+                data-testid="passenger-group-history"
+                class="space-y-3"
+                aria-labelledby="heading-passenger-history"
+              >
+                <h2
+                  id="heading-passenger-history"
+                  class="font-heading text-[15px] font-bold text-texto"
+                >
+                  Histórico
+                </h2>
+
+                @for (request of historyPassengerRequests(); track request.id) {
+                  <article
+                    [attr.data-testid]="'passenger-request-card-' + request.id"
+                    class="space-y-2.5 rounded-2xl border border-fundo bg-superficie p-4 shadow-sm sm:p-5"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      @switch (request.status) {
+                        @case ('rejected') {
+                          <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-perigo/10 px-3 py-1 font-caption text-[11px] font-semibold text-perigo"
+                          >
+                            Recusada
+                          </span>
+                        }
+                        @case ('expired') {
+                          <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto-suave"
+                          >
+                            Expirada
+                          </span>
+                        }
+                        @default {
+                          <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-perigo/10 px-3 py-1 font-caption text-[11px] font-semibold text-perigo"
+                          >
+                            Cancelada
+                          </span>
+                        }
+                      }
+
+                      @if (request.ride?.departure_time) {
+                        <span
+                          class="inline-flex items-center gap-1 font-caption text-[11px] font-semibold text-texto-suave"
+                        >
+                          {{ request.ride?.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (request.ride) {
+                      <div>
+                        <p class="font-subhead text-[15px] font-bold text-texto">
+                          {{ request.ride.origin }} → {{ request.ride.destination }}
+                        </p>
+                        @if (request.ride.driver?.name) {
+                          <p class="mt-0.5 font-body text-[12px] text-texto-suave">
+                            Motorista: {{ request.ride.driver?.name }}
+                          </p>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </section>
+            }
+          </div>
+        }
       } @else {
         @if (loading()) {
           <p class="py-8 text-center font-body text-[13px] text-texto-suave">Carregando caronas...</p>
@@ -119,6 +374,87 @@
               >
                 <p class="font-caption text-[11px] font-medium text-perigo">{{ cancelError() }}</p>
               </div>
+            }
+
+            @if (driverActionError()) {
+              <div
+                role="alert"
+                data-testid="driver-action-error"
+                class="rounded-2xl border border-perigo/20 bg-perigo/10 p-4"
+              >
+                <p class="font-caption text-[11px] font-medium text-perigo">
+                  {{ driverActionError() }}
+                </p>
+              </div>
+            }
+
+            @if (inProgressRides().length > 0) {
+              <section
+                data-testid="group-in-progress"
+                class="space-y-3"
+                aria-labelledby="heading-in-progress"
+              >
+                <h2
+                  id="heading-in-progress"
+                  class="font-heading text-[15px] font-bold text-texto"
+                >
+                  Em andamento
+                </h2>
+
+                @for (ride of inProgressRides(); track ride.id) {
+                  <article
+                    data-testid="ride-card-in-progress"
+                    class="space-y-3.5 rounded-2xl border border-primaria/25 bg-superficie p-4 shadow-sm sm:p-5"
+                  >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span
+                          class="inline-flex items-center gap-1.5 rounded-full bg-primaria/10 px-3 py-1 font-caption text-[11px] font-semibold text-primaria"
+                        >
+                          <span class="h-1.5 w-1.5 rounded-full bg-primaria"></span>
+                          Em andamento
+                        </span>
+                        @if (ride.women_only) {
+                          <span
+                            class="rounded-full bg-primaria px-3 py-1 font-caption text-[11px] font-semibold text-texto-inverso"
+                          >
+                            Elas por Elas
+                          </span>
+                        }
+                      </div>
+
+                      <span class="inline-flex items-center gap-1 font-caption text-[11px] font-semibold text-texto-suave">
+                        {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p class="font-subhead text-[15px] font-bold text-texto">
+                        {{ ride.origin }} → {{ ride.destination }}
+                      </p>
+                    </div>
+
+                    <div class="pt-0.5">
+                      <button
+                        type="button"
+                        data-testid="complete-ride-btn"
+                        [disabled]="processingRideAction()?.id === ride.id"
+                        (click)="completeRide(ride)"
+                        class="w-full rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
+                      >
+                        @if (
+                          processingRideAction()?.id === ride.id &&
+                          processingRideAction()?.action === 'complete'
+                        ) {
+                          Finalizando...
+                        } @else {
+                          Finalizar Carona
+                        }
+                      </button>
+                    </div>
+                  </article>
+                }
+              </section>
             }
 
             <section data-testid="group-open" class="space-y-3" aria-labelledby="heading-open">
@@ -200,12 +536,174 @@
                       }
                     </dl>
 
-                    <div class="pt-0.5">
+                    @if (pendingRequestsForRide(ride.id); as pendingRequests) {
+                      @if (pendingRequests.length > 0) {
+                        <div
+                          data-testid="driver-pending-requests"
+                          class="space-y-2.5 rounded-xl bg-fundo p-3.5"
+                        >
+                          <p
+                            class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+                          >
+                            Solicitações pendentes ({{ pendingRequests.length }})
+                          </p>
+
+                          @for (request of pendingRequests; track request.id) {
+                            <div
+                              [attr.data-testid]="'driver-request-item-' + request.id"
+                              class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-superficie p-3 shadow-xs"
+                            >
+                              <span class="font-body text-[13px] font-semibold text-texto">
+                                {{ request.passenger?.name ?? 'Passageiro' }}
+                              </span>
+
+                              <div class="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  data-testid="accept-request-btn"
+                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  (click)="acceptRequest(request, ride)"
+                                  class="rounded-xl bg-primaria px-3.5 py-2 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
+                                >
+                                  @if (
+                                    processingDriverRequest()?.id === request.id &&
+                                    processingDriverRequest()?.action === 'accept'
+                                  ) {
+                                    Aceitando...
+                                  } @else {
+                                    Aceitar
+                                  }
+                                </button>
+
+                                <button
+                                  type="button"
+                                  data-testid="reject-request-btn"
+                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  (click)="rejectRequest(request, ride)"
+                                  class="rounded-xl border border-perigo/30 bg-perigo/5 px-3.5 py-2 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
+                                >
+                                  @if (
+                                    processingDriverRequest()?.id === request.id &&
+                                    processingDriverRequest()?.action === 'reject'
+                                  ) {
+                                    Recusando...
+                                  } @else {
+                                    Recusar
+                                  }
+                                </button>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
+
+                    @if (acceptedRequestsForRide(ride.id); as acceptedRequests) {
+                      @if (acceptedRequests.length > 0) {
+                        <div
+                          data-testid="driver-accepted-passengers"
+                          class="space-y-2.5 rounded-xl bg-fundo p-3.5"
+                        >
+                          <p
+                            class="font-label text-[10px] font-bold uppercase tracking-wider text-texto-suave"
+                          >
+                            Passageiros confirmados ({{ acceptedRequests.length }})
+                          </p>
+
+                          @for (request of acceptedRequests; track request.id) {
+                            <div
+                              [attr.data-testid]="'driver-accepted-item-' + request.id"
+                              class="space-y-2 rounded-xl bg-superficie p-3 shadow-xs"
+                            >
+                              <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-body text-[13px] font-semibold text-texto">
+                                  {{ request.passenger?.name ?? 'Passageiro' }}
+                                </span>
+
+                                @if (request.validated_at) {
+                                  <span
+                                    [attr.data-testid]="'boarding-validated-badge-' + request.id"
+                                    class="inline-flex items-center gap-1 rounded-full bg-sucesso/15 px-3 py-1 font-caption text-[11px] font-semibold text-sucesso"
+                                  >
+                                    Embarque validado
+                                  </span>
+                                } @else {
+                                  <div class="flex items-center gap-2">
+                                    <input
+                                      type="text"
+                                      inputmode="numeric"
+                                      maxlength="4"
+                                      placeholder="PIN (4 dígitos)"
+                                      [attr.aria-label]="
+                                        'PIN de embarque de ' +
+                                        (request.passenger?.name ?? 'Passageiro')
+                                      "
+                                      [attr.data-testid]="'boarding-pin-input-' + request.id"
+                                      [value]="getPinInput(request.id)"
+                                      [disabled]="validatingPinRequestId() === request.id"
+                                      (input)="onPinInput(request.id, $event)"
+                                      class="w-32 rounded-xl border border-texto-suave/25 bg-fundo px-3 py-2 text-center font-body text-xs font-semibold tracking-widest text-texto focus:border-primaria focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      [attr.data-testid]="'validate-pin-btn-' + request.id"
+                                      [disabled]="
+                                        validatingPinRequestId() === request.id ||
+                                        !isPinValidFormat(request.id)
+                                      "
+                                      (click)="validatePin(request, ride)"
+                                      class="rounded-xl bg-primaria px-3.5 py-2 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
+                                    >
+                                      @if (validatingPinRequestId() === request.id) {
+                                        Validando...
+                                      } @else {
+                                        Validar PIN
+                                      }
+                                    </button>
+                                  </div>
+                                }
+                              </div>
+
+                              @if (pinValidationErrors()[request.id]; as pinError) {
+                                <p
+                                  role="alert"
+                                  [attr.data-testid]="'pin-validation-error-' + request.id"
+                                  class="font-caption text-[11px] font-medium text-perigo"
+                                >
+                                  {{ pinError }}
+                                </p>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
+
+                    <div class="flex flex-col gap-2 pt-0.5 sm:flex-row">
+                      <button
+                        type="button"
+                        data-testid="start-ride-btn"
+                        [disabled]="
+                          !hasValidatedPassenger(ride.id) || processingRideAction()?.id === ride.id
+                        "
+                        (click)="startRide(ride)"
+                        class="flex-1 rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
+                      >
+                        @if (
+                          processingRideAction()?.id === ride.id &&
+                          processingRideAction()?.action === 'start'
+                        ) {
+                          Iniciando...
+                        } @else {
+                          Iniciar Carona
+                        }
+                      </button>
+
                       <button
                         type="button"
                         data-testid="cancel-ride-btn"
                         (click)="requestCancel(ride)"
-                        class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso"
+                        class="flex-1 rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso"
                       >
                         Cancelar Carona
                       </button>
@@ -362,6 +860,67 @@
             class="rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
           >
             @if (cancelling()) {
+              Cancelando...
+            } @else {
+              Confirmar cancelamento
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (requestPendingCancel(); as request) {
+    <div
+      data-testid="passenger-cancel-dialog"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-texto/50 px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="passenger-cancel-dialog-title"
+    >
+      <div class="w-full max-w-md space-y-4 rounded-3xl bg-superficie p-6 shadow-xl">
+        <h2 id="passenger-cancel-dialog-title" class="font-heading text-lg font-bold text-texto">
+          Cancelar reserva
+        </h2>
+        <p class="font-body text-[13px] text-texto-suave">
+          Tem certeza que deseja cancelar sua reserva
+          @if (request.ride) {
+            em
+            <span class="font-semibold text-texto"
+              >{{ request.ride.origin }} → {{ request.ride.destination }}</span
+            >
+          }
+          ? A vaga será liberada e o motorista será notificado.
+        </p>
+
+        @if (passengerActionError()) {
+          <p
+            role="alert"
+            data-testid="passenger-cancel-dialog-error"
+            class="rounded-xl bg-fundo px-3.5 py-2.5 font-body text-xs font-medium text-perigo"
+          >
+            {{ passengerActionError() }}
+          </p>
+        }
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            data-testid="dismiss-passenger-cancel-btn"
+            [disabled]="cancellingRequestId() !== null"
+            (click)="dismissPassengerCancel()"
+            class="rounded-xl border border-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-primaria transition-colors hover:bg-primaria/5 disabled:opacity-50"
+          >
+            Voltar
+          </button>
+          <button
+            type="button"
+            data-testid="confirm-passenger-cancel-btn"
+            [disabled]="cancellingRequestId() !== null"
+            (click)="confirmPassengerCancel()"
+            class="rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
+          >
+            @if (cancellingRequestId() !== null) {
               Cancelando...
             } @else {
               Confirmar cancelamento

@@ -34,6 +34,8 @@ export class SessionExpiredError extends Error {
 
 const UNAUTHENTICATED_MESSAGE = 'Usuário não autenticado';
 const PUBLISH_ERROR_MESSAGE = 'Não foi possível publicar a carona. Tente novamente.';
+const START_ERROR_MESSAGE = 'Não foi possível iniciar a carona. Tente novamente.';
+const COMPLETE_ERROR_MESSAGE = 'Não foi possível finalizar a carona. Tente novamente.';
 const CANCEL_ERROR_MESSAGE = 'Não foi possível cancelar a carona. Tente novamente.';
 const COUNT_AFFECTED_PASSENGERS_ERROR_MESSAGE =
   'Não foi possível verificar os passageiros afetados. Tente novamente.';
@@ -58,7 +60,9 @@ export class RideService {
   private readonly myRidesSignal = signal<Ride[]>([]);
   readonly myRides = this.myRidesSignal.asReadonly();
   readonly openRides = computed(() => this.myRides().filter((ride) => ride.status === 'open'));
-  // TODO #4: transição para completed será implementada na US05 (#4); hoje existe apenas em dados de seed.
+  readonly inProgressRides = computed(() =>
+    this.myRides().filter((ride) => ride.status === 'in_progress'),
+  );
   readonly completedRides = computed(() =>
     this.myRides().filter((ride) => ride.status === 'completed'),
   );
@@ -157,33 +161,68 @@ export class RideService {
     }
   }
 
+  async startRide(rideId: string): Promise<Ride> {
+    return this.updateRideStatus(rideId, 'in_progress', START_ERROR_MESSAGE);
+  }
+
+  async completeRide(rideId: string): Promise<Ride> {
+    return this.updateRideStatus(rideId, 'completed', COMPLETE_ERROR_MESSAGE);
+  }
+
   async cancelRide(rideId: string): Promise<Ride> {
     try {
       const passengerIds = await this.getAcceptedPassengerIds(rideId);
-      const updated = await firstValueFrom(
-        this.http
-          .patch<Ride[]>(
-            `${this.restUrl}/rides`,
-            { status: 'cancelled' },
-            {
-              params: { id: `eq.${rideId}` },
-              headers: { Prefer: 'return=representation' },
-            },
-          )
-          .pipe(map((rows) => rows[0])),
-      );
+      const updated = await this.patchRideStatus(rideId, 'cancelled');
       if (passengerIds.length > 0) {
         await this.notificationService.notifyRideCancelled(updated, passengerIds);
       }
-      this.myRidesSignal.update((rides) =>
-        rides.map((ride) =>
-          ride.id === rideId ? { ...ride, ...updated, status: 'cancelled' } : ride,
-        ),
-      );
+      this.syncRideStatusInSignal(rideId, updated, 'cancelled');
       return updated;
     } catch (error: unknown) {
       throw mapRideHttpError(error, CANCEL_ERROR_MESSAGE);
     }
+  }
+
+  private async updateRideStatus(
+    rideId: string,
+    status: 'in_progress' | 'completed' | 'cancelled',
+    errorMessage: string,
+  ): Promise<Ride> {
+    try {
+      const updated = await this.patchRideStatus(rideId, status);
+      this.syncRideStatusInSignal(rideId, updated, status);
+      return updated;
+    } catch (error: unknown) {
+      throw mapRideHttpError(error, errorMessage);
+    }
+  }
+
+  private async patchRideStatus(
+    rideId: string,
+    status: 'in_progress' | 'completed' | 'cancelled',
+  ): Promise<Ride> {
+    return firstValueFrom(
+      this.http
+        .patch<Ride[]>(
+          `${this.restUrl}/rides`,
+          { status },
+          {
+            params: { id: `eq.${rideId}` },
+            headers: { Prefer: 'return=representation' },
+          },
+        )
+        .pipe(map((rows) => rows[0])),
+    );
+  }
+
+  private syncRideStatusInSignal(
+    rideId: string,
+    updated: Ride,
+    status: 'in_progress' | 'completed' | 'cancelled',
+  ): void {
+    this.myRidesSignal.update((rides) =>
+      rides.map((ride) => (ride.id === rideId ? { ...ride, ...updated, status } : ride)),
+    );
   }
 
   private async getAcceptedPassengerIds(rideId: string): Promise<string[]> {

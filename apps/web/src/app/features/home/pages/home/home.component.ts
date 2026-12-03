@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -11,8 +11,11 @@ import {
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Ride } from '../../../../core/models/ride.model';
-import { RideService } from '../../../../core/services/ride.service';
+import { RideRequestService } from '../../../../core/services/ride-request.service';
+import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
+
+const NO_SEATS_AVAILABLE_MESSAGE = 'Esta carona não possui mais vagas disponíveis';
 
 const trimRequiredValidator: ValidatorFn = (
   control: AbstractControl<string>,
@@ -26,10 +29,11 @@ const trimRequiredValidator: ValidatorFn = (
   imports: [DatePipe, ReactiveFormsModule, BottomNavbarComponent],
   templateUrl: './home.component.html',
 })
-export class HomeComponent {
+export class HomeComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
   private readonly rideService = inject(RideService);
+  private readonly rideRequestService = inject(RideRequestService);
   private readonly router = inject(Router);
 
   readonly currentUser = this.authService.currentUser;
@@ -39,6 +43,18 @@ export class HomeComponent {
   );
   readonly searchResults = signal<Ride[]>([]);
   readonly searchError = signal<string | null>(null);
+  readonly requestingRideId = signal<string | null>(null);
+  readonly requestError = signal<{ rideId: string; message: string } | null>(null);
+
+  readonly activeRequestStatusByRideId = computed(() => {
+    const map = new Map<string, 'pending' | 'accepted'>();
+    for (const request of this.rideRequestService.passengerRequests()) {
+      if (request.status === 'pending' || request.status === 'accepted') {
+        map.set(request.ride_id, request.status);
+      }
+    }
+    return map;
+  });
 
   readonly searchForm = this.fb.group({
     origin: ['', [Validators.required, trimRequiredValidator]],
@@ -47,6 +63,10 @@ export class HomeComponent {
     time: ['', [Validators.required]],
     womenOnly: this.fb.control(false),
   });
+
+  ngOnInit(): void {
+    void this.loadPassengerRequestsSafely();
+  }
 
   async onSearch(): Promise<void> {
     if (this.searchForm.invalid) {
@@ -61,19 +81,12 @@ export class HomeComponent {
       return;
     }
 
-    const { origin, destination, date, time } = this.searchForm.getRawValue();
     this.searchState.set('loading');
     this.searchError.set(null);
+    this.requestError.set(null);
 
     try {
-      const rides = await this.rideService.searchRides({
-        origin,
-        destination,
-        date,
-        time,
-        passengerGender: user.gender,
-        womenOnly: this.canSeeWomenOnlyFilter() && this.searchForm.controls.womenOnly.value,
-      });
+      const rides = await this.fetchSearchResults(user);
       this.searchResults.set(rides);
       this.searchState.set(rides.length > 0 ? 'results' : 'empty');
     } catch {
@@ -83,15 +96,106 @@ export class HomeComponent {
     }
   }
 
+  async logout(): Promise<void> {
+    await this.authService.logout();
+    await this.router.navigateByUrl('/login');
+  }
+
+  isDriverOf(ride: Ride): boolean {
+    return this.currentUser()?.id === ride.driver_id;
+  }
+
+  getActiveRequestStatus(rideId: string): 'pending' | 'accepted' | undefined {
+    return this.activeRequestStatusByRideId().get(rideId);
+  }
+
+  canRequestRide(ride: Ride): boolean {
+    return (
+      !this.isDriverOf(ride) &&
+      !this.getActiveRequestStatus(ride.id) &&
+      ride.status === 'open' &&
+      ride.available_seats > 0
+    );
+  }
+
+  requestStatusLabel(status: 'pending' | 'accepted'): string {
+    return status === 'pending' ? 'Solicitação Pendente' : 'Reserva Confirmada';
+  }
+
+  async requestRide(ride: Ride): Promise<void> {
+    if (this.requestingRideId()) {
+      return;
+    }
+
+    this.requestingRideId.set(ride.id);
+    this.requestError.set(null);
+
+    try {
+      await this.rideRequestService.createRequest(ride);
+      await this.router.navigate(['/rides'], {
+        queryParams: { tab: 'passenger' },
+      });
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        await this.router.navigateByUrl('/login');
+        return;
+      }
+
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Não foi possível solicitar a carona. Tente novamente.';
+      this.requestError.set({ rideId: ride.id, message });
+
+      if (message === NO_SEATS_AVAILABLE_MESSAGE) {
+        await this.reloadSearchResults();
+      }
+    } finally {
+      this.requestingRideId.set(null);
+    }
+  }
+
+  private async loadPassengerRequestsSafely(): Promise<void> {
+    if (!this.currentUser()) {
+      return;
+    }
+    try {
+      await this.rideRequestService.loadPassengerRequests();
+    } catch {
+      // Não bloqueia a busca inicial caso o carregamento de solicitações falhe.
+    }
+  }
+
+  private async reloadSearchResults(): Promise<void> {
+    const user = this.currentUser();
+    if (!user || this.searchForm.invalid) {
+      return;
+    }
+
+    try {
+      const rides = await this.fetchSearchResults(user);
+      this.searchResults.set(rides);
+    } catch {
+      // Mantém os resultados e a mensagem de erro já exibida.
+    }
+  }
+
+  private fetchSearchResults(user: { gender: 'female' | 'male' | 'other' }): Promise<Ride[]> {
+    const { origin, destination, date, time } = this.searchForm.getRawValue();
+    return this.rideService.searchRides({
+      origin,
+      destination,
+      date,
+      time,
+      passengerGender: user.gender,
+      womenOnly: this.canSeeWomenOnlyFilter() && this.searchForm.controls.womenOnly.value,
+    });
+  }
+
   navigateToSavedRouteRegistration(): void {
     const { origin, destination, time } = this.searchForm.getRawValue();
     void this.router.navigate(['/profile/saved-routes'], {
       queryParams: { origin, destination, time },
     });
-  }
-
-  logout(): void {
-    this.authService.logout();
-    this.router.navigateByUrl('/login');
   }
 }

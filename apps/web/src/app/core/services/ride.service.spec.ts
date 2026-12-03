@@ -839,14 +839,14 @@ describe('RideService', () => {
         'passenger-1',
         'passenger-2',
       ]);
-      notifReqs.forEach((r, idx) => {
+      notifReqs.forEach((r) => {
         expect(r.request.method).toBe('POST');
         expect((r.request.body as Record<string, unknown>)['type']).toBe('ride_cancelled');
         expect((r.request.body as Record<string, unknown>)['ride_id']).toBe(
           'ride-with-2-passengers',
         );
-        expect(r.request.headers.get('Prefer')).toBe('return=representation');
-        r.flush([{ id: `notif-${idx + 1}`, ...r.request.body }]);
+        expect(r.request.headers.get('Prefer')).toBe('return=minimal');
+        r.flush(null);
       });
 
       const result = await cancelPromise;
@@ -1068,6 +1068,119 @@ describe('RideService', () => {
       networkReq.error(new ProgressEvent('error'));
 
       await expect(networkErrorPromise).rejects.toBeDefined();
+    });
+  });
+
+  describe('startRide e completeRide (CA7, CA8, CA13)', () => {
+    it('startRide faz PATCH para in_progress e atualiza openRides e inProgressRides somente após confirmação (CA7)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const openRide = ride('ride-to-start', {
+        driver_id: 'driver-female',
+        status: 'open',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide]);
+      httpTesting
+        .expectOne(`${restUrl}/users?select=*`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?select=*`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
+      await loadPromise;
+
+      const startPromise = service.startRide('ride-to-start');
+
+      // Sem atualização otimista antes da confirmação
+      expect(service.openRides().map((r) => r.id)).toEqual(['ride-to-start']);
+      expect(service.inProgressRides()).toEqual([]);
+
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-to-start`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      expect(req.request.body).toEqual({ status: 'in_progress' });
+
+      const updatedRide: Ride = { ...openRide, status: 'in_progress' };
+      req.flush([updatedRide]);
+
+      const result = await startPromise;
+      expect(result.status).toBe('in_progress');
+      expect(service.openRides()).toEqual([]);
+      expect(service.inProgressRides().map((r) => r.id)).toEqual(['ride-to-start']);
+    });
+
+    it('completeRide faz PATCH para completed e move a carona para completedRides após confirmação (CA8)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const inProgressRide = ride('ride-to-complete', {
+        driver_id: 'driver-female',
+        status: 'in_progress',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([inProgressRide]);
+      httpTesting
+        .expectOne(`${restUrl}/users?select=*`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?select=*`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
+      await loadPromise;
+
+      const completePromise = service.completeRide('ride-to-complete');
+
+      expect(service.inProgressRides().map((r) => r.id)).toEqual(['ride-to-complete']);
+      expect(service.completedRides()).toEqual([]);
+
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-to-complete`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.headers.get('Prefer')).toBe('return=representation');
+      expect(req.request.body).toEqual({ status: 'completed' });
+
+      const updatedRide: Ride = { ...inProgressRide, status: 'completed' };
+      req.flush([updatedRide]);
+
+      const result = await completePromise;
+      expect(result.status).toBe('completed');
+      expect(service.inProgressRides()).toEqual([]);
+      expect(service.completedRides().map((r) => r.id)).toEqual(['ride-to-complete']);
+    });
+
+    it('preserva estado e traduz falhas de sessão (401) e rede/servidor em startRide e completeRide (CA13)', async () => {
+      currentUserSignal.set(driver('driver-female', 'female'));
+      const openRide = ride('ride-err-1', { driver_id: 'driver-female', status: 'open' });
+      const inProgressRide = ride('ride-err-2', {
+        driver_id: 'driver-female',
+        status: 'in_progress',
+      });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([openRide, inProgressRide]);
+      httpTesting
+        .expectOne(`${restUrl}/users?select=*`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?select=*`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
+      await loadPromise;
+
+      const start401Promise = service.startRide('ride-err-1');
+      httpTesting
+        .expectOne(`${restUrl}/rides?id=eq.ride-err-1`)
+        .flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+      await expect(start401Promise).rejects.toBeInstanceOf(SessionExpiredError);
+      expect(service.openRides().map((r) => r.id)).toEqual(['ride-err-1']);
+
+      const complete500Promise = service.completeRide('ride-err-2');
+      httpTesting
+        .expectOne(`${restUrl}/rides?id=eq.ride-err-2`)
+        .flush({ message: 'Server Error' }, { status: 500, statusText: 'Internal Server Error' });
+      await expect(complete500Promise).rejects.toThrow(
+        'Não foi possível finalizar a carona. Tente novamente.',
+      );
+      expect(service.inProgressRides().map((r) => r.id)).toEqual(['ride-err-2']);
     });
   });
 });
