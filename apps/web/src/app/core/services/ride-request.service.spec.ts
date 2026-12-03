@@ -7,14 +7,18 @@ import { RideRequest } from '../models/ride-request.model';
 import { Ride } from '../models/ride.model';
 import { User } from '../models/user.model';
 import { AuthService } from './auth.service';
+import { NetworkStatusService } from './network-status.service';
 import { NotificationService } from './notification.service';
+import { OfflineCacheService } from './offline-cache.service';
 import { calculateRequestExpiresAt, RideRequestService } from './ride-request.service';
 import { SessionExpiredError } from './ride.service';
 
 describe('RideRequestService', () => {
   let service: RideRequestService;
   let httpTesting: HttpTestingController;
+  let offlineCache: OfflineCacheService;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
   const requestsUrl = `${environment.supabaseUrl}/rest/v1/ride_requests`;
   const validatePinRpcUrl = `${environment.supabaseUrl}/rest/v1/rpc/validate_boarding_pin`;
 
@@ -49,10 +53,12 @@ describe('RideRequestService', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-05T12:00:00.000Z'));
 
     currentUserSignal = signal<User | null>(passengerUser);
+    isOfflineSignal = signal<boolean>(false);
     notificationServiceMock = {
       notifyRequestReceived: vi.fn().mockResolvedValue({
         id: 'notif-1',
@@ -105,16 +111,25 @@ describe('RideRequestService', () => {
           provide: NotificationService,
           useValue: notificationServiceMock,
         },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
+            isOnline: () => !isOfflineSignal(),
+          },
+        },
       ],
     });
 
     service = TestBed.inject(RideRequestService);
     httpTesting = TestBed.inject(HttpTestingController);
+    offlineCache = TestBed.inject(OfflineCacheService);
   });
 
   afterEach(() => {
     httpTesting.verify();
     vi.useRealTimers();
+    localStorage.clear();
   });
 
   describe('calculateRequestExpiresAt (RN22)', () => {
@@ -731,6 +746,65 @@ describe('RideRequestService', () => {
       await expect(promiseNet).rejects.toThrow(
         'Não foi possível validar o PIN. Tente novamente.',
       );
+    });
+  });
+
+  describe('cache offline (CA4)', () => {
+    it('deve persistir solicitações de passageiro com PIN no localStorage e fazer fallback quando offline', async () => {
+      const loadPromise = service.loadPassengerRequests();
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-pin-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-10T17:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+          ride: sampleRide,
+          pin: {
+            request_id: 'req-pin-1',
+            passenger_id: 'passenger-1',
+            pin_code: '4829',
+            created_at: '2026-12-05T11:05:00.000Z',
+          },
+        },
+      ]);
+      await loadPromise;
+
+      const cached = offlineCache.getPassengerRequests('passenger-1');
+      expect(cached?.[0].pin_code).toBe('4829');
+      expect(cached?.[0].ride?.id).toBe('ride-1');
+
+      isOfflineSignal.set(true);
+      const offlineResult = await service.loadPassengerRequests();
+      httpTesting.expectNone((r) => r.url === requestsUrl && r.method === 'GET');
+      expect(offlineResult[0].pin_code).toBe('4829');
+      expect(service.passengerRequests()[0].pin_code).toBe('4829');
+    });
+
+    it('deve persistir solicitações do motorista por carona no localStorage e fazer fallback quando offline', async () => {
+      currentUserSignal.set({ ...passengerUser, id: 'driver-1' });
+
+      const loadPromise = service.loadDriverRequests(sampleRide);
+      httpTesting.expectOne((r) => r.url === requestsUrl && r.method === 'GET').flush([
+        {
+          id: 'req-drv-1',
+          ride_id: 'ride-1',
+          passenger_id: 'passenger-1',
+          status: 'accepted',
+          expires_at: '2026-12-10T17:00:00.000Z',
+          created_at: '2026-12-05T11:00:00.000Z',
+        },
+      ]);
+      await loadPromise;
+
+      expect(offlineCache.getDriverRequests('driver-1', 'ride-1')?.[0].id).toBe('req-drv-1');
+
+      isOfflineSignal.set(true);
+      const offlineResult = await service.loadDriverRequests(sampleRide);
+      httpTesting.expectNone((r) => r.url === requestsUrl && r.method === 'GET');
+      expect(offlineResult[0].id).toBe('req-drv-1');
+      expect(service.driverRequestsByRide()['ride-1'][0].id).toBe('req-drv-1');
     });
   });
 });

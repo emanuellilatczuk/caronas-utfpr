@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { Gender, LoginCredentials, RegisterData, User } from '../models/user.model';
+import { OfflineCacheService } from './offline-cache.service';
 import { SupabaseService } from './supabase.service';
 
 const NETWORK_ERROR_MESSAGE =
@@ -13,6 +14,7 @@ const EMAIL_ALREADY_IN_USE_MESSAGE = 'Este e-mail já está em uso';
 })
 export class AuthService {
   private readonly supabase = inject(SupabaseService);
+  private readonly offlineCache = inject(OfflineCacheService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly currentUser = signal<User | null>(null);
@@ -99,6 +101,7 @@ export class AuthService {
     try {
       await this.supabase.client.auth.signOut();
     } finally {
+      this.offlineCache.clearAll();
       this.syncSession(null);
     }
   }

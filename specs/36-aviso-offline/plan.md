@@ -23,7 +23,7 @@
   - Teste primeiro: `offline-banner.component.spec.ts` e `app.spec.ts` devem falhar antes da implementação ao exigir a exibição do banner fixo `"Você está offline"` quando `isOffline()` for `true` (inclusive na inicialização offline) e a remoção automática quando voltar a `false`.
   - Arquivos previstos: `apps/web/src/app/shared/components/offline-banner/offline-banner.component.ts`, `apps/web/src/app/shared/components/offline-banner/offline-banner.component.html`, `apps/web/src/app/shared/components/offline-banner/offline-banner.component.spec.ts`, `apps/web/src/app/app.ts`, `apps/web/src/app/app.html`, `apps/web/src/app/app.spec.ts`
 
-- [ ] **Tarefa 3 — Implementar cache local (`localStorage`), limpeza no logout e `dataGroups` no `ngsw-config.json`**
+- [x] **Tarefa 3 — Implementar cache local (`localStorage`), limpeza no logout e `dataGroups` no `ngsw-config.json`**
   - Cobre: CA4, CA6
   - Teste primeiro: `offline-cache.service.spec.ts`, `ride.service.spec.ts`, `ride-request.service.spec.ts` e `auth.service.spec.ts` devem falhar antes da implementação ao verificar persistência de caronas/PIN no `localStorage`, fallback de leitura quando offline e limpeza completa das chaves no `logout()`.
   - Arquivos previstos: `apps/web/src/app/core/services/offline-cache.service.ts`, `apps/web/src/app/core/services/offline-cache.service.spec.ts`, `apps/web/src/app/core/services/ride.service.ts`, `apps/web/src/app/core/services/ride.service.spec.ts`, `apps/web/src/app/core/services/ride-request.service.ts`, `apps/web/src/app/core/services/ride-request.service.spec.ts`, `apps/web/src/app/core/services/auth.service.ts`, `apps/web/src/app/core/services/auth.service.spec.ts`, `apps/web/ngsw-config.json`
