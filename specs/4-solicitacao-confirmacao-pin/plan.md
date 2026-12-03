@@ -41,7 +41,7 @@
   - Teste primeiro: `ride-detail.component.spec.ts` provando exibição de **"Pedir Carona"** apenas para carona `open` com vagas, usuário não motorista e sem solicitação ativa; ocultação do botão com exibição do badge de status + link para `/rides?tab=passenger` quando já existir solicitação `pending` ou `accepted`; e redirecionamento/erro ao solicitar.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.ts`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.html`, `apps/web/src/app/features/rides/pages/ride-detail/ride-detail.component.spec.ts`
 
-- [ ] **Tarefa 5 — Implementar aba "Como passageiro" em `/rides` com PIN e cancelamentos**
+- [x] **Tarefa 5 — Implementar aba "Como passageiro" em `/rides` com PIN e cancelamentos**
   - Cobre: CA2, CA9, CA10, CA11, CA13
   - Teste primeiro: `my-rides.component.spec.ts` provando seleção da aba via query param `tab=passenger`, renderização dos estados (`Solicitação Pendente` com cancelamento em 1 clique, `Reserva Confirmada` com os 4 dígitos do PIN e cancelamento mediante confirmação, `Recusada` e `Expirada`) e preservação do estado anterior em falha de rede.
   - Arquivos previstos: `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.ts`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.html`, `apps/web/src/app/features/rides/pages/my-rides/my-rides.component.spec.ts`

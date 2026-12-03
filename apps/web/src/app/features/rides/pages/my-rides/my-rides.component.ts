@@ -1,8 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PassengerRideRequest } from '../../../../core/models/ride-request.model';
 import { Ride } from '../../../../core/models/ride.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
 
@@ -16,6 +19,8 @@ type RidesTab = 'driver' | 'passenger';
 export class MyRidesComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly rideService = inject(RideService);
+  private readonly rideRequestService = inject(RideRequestService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly currentUser = this.authService.currentUser;
@@ -27,18 +32,52 @@ export class MyRidesComponent implements OnInit {
   readonly cancelling = signal(false);
   readonly cancelError = signal<string | null>(null);
 
+  readonly passengerLoading = signal(true);
+  readonly passengerLoadError = signal<string | null>(null);
+  readonly cancellingRequestId = signal<string | null>(null);
+  readonly passengerActionError = signal<string | null>(null);
+  readonly requestPendingCancel = signal<PassengerRideRequest | null>(null);
+
   readonly myRides = this.rideService.myRides;
   readonly openRides = this.rideService.openRides;
   readonly completedRides = this.rideService.completedRides;
   readonly cancelledRides = this.rideService.cancelledRides;
+  readonly passengerRequests = this.rideRequestService.passengerRequests;
+
+  constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const tab = params.get('tab');
+      if (tab === 'passenger' || tab === 'driver') {
+        this.activeTab.set(tab);
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
+    await Promise.all([this.loadDriverRides(), this.loadPassengerRequests()]);
+  }
+
+  private async loadDriverRides(): Promise<void> {
     try {
       await this.rideService.loadMyRides();
     } catch {
       this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private async loadPassengerRequests(): Promise<void> {
+    try {
+      await this.rideRequestService.loadPassengerRequests();
+    } catch (error: unknown) {
+      if (!(error instanceof SessionExpiredError)) {
+        this.passengerLoadError.set(
+          'Não foi possível carregar suas solicitações. Tente novamente.',
+        );
+      }
+    } finally {
+      this.passengerLoading.set(false);
     }
   }
 
@@ -109,6 +148,68 @@ export class MyRidesComponent implements OnInit {
       }
     } finally {
       this.cancelling.set(false);
+    }
+  }
+
+  getPinCode(request: PassengerRideRequest): string | null {
+    if (request.pin_code) {
+      return request.pin_code;
+    }
+    const pinRecord = Array.isArray(request.pin) ? request.pin[0] : request.pin;
+    return pinRecord?.pin_code ?? null;
+  }
+
+  async cancelPendingRequest(request: PassengerRideRequest): Promise<void> {
+    if (this.cancellingRequestId() !== null) {
+      return;
+    }
+    await this.executeCancelRequest(request);
+  }
+
+  requestPassengerCancel(request: PassengerRideRequest): void {
+    this.passengerActionError.set(null);
+    this.requestPendingCancel.set(request);
+  }
+
+  dismissPassengerCancel(): void {
+    if (this.cancellingRequestId() !== null) {
+      return;
+    }
+    this.passengerActionError.set(null);
+    this.requestPendingCancel.set(null);
+  }
+
+  async confirmPassengerCancel(): Promise<void> {
+    const request = this.requestPendingCancel();
+    if (!request || this.cancellingRequestId() !== null) {
+      return;
+    }
+    const cancelled = await this.executeCancelRequest(request);
+    if (cancelled) {
+      this.requestPendingCancel.set(null);
+    }
+  }
+
+  private async executeCancelRequest(request: PassengerRideRequest): Promise<boolean> {
+    this.passengerActionError.set(null);
+    this.cancellingRequestId.set(request.id);
+
+    try {
+      await this.rideRequestService.cancelRequest(request);
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof SessionExpiredError) {
+        return false;
+      }
+
+      if (error instanceof Error && error.message) {
+        this.passengerActionError.set(error.message);
+      } else {
+        this.passengerActionError.set('Não foi possível cancelar a solicitação. Tente novamente.');
+      }
+      return false;
+    } finally {
+      this.cancellingRequestId.set(null);
     }
   }
 }
