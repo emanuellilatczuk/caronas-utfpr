@@ -954,4 +954,120 @@ describe('RideService', () => {
       expect(service.openRides().map((r) => r.id)).toEqual(['ride-401-cancel']);
     });
   });
+
+  describe('getRideById', () => {
+    it('retorna Ride hidratada com driver (nome, avatar, gênero e nota média) e vehicle sem placa quando encontrada (CA1)', async () => {
+      const targetRide = ride('ride-123', {
+        driver_id: 'driver-female',
+        vehicle_id: 'vehicle-1',
+        women_only: true,
+      });
+
+      const promise = service.getRideById('ride-123');
+
+      const rideReq = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-123&select=*`);
+      expect(rideReq.request.method).toBe('GET');
+      rideReq.flush([targetRide]);
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      httpTesting.expectOne(`${restUrl}/users?id=eq.driver-female&select=*`).flush([
+        {
+          ...driver('driver-female', 'female', 'Ana Souza'),
+          avatar_url: 'https://example.com/ana.jpg',
+        },
+      ]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?id=eq.vehicle-1&select=id,brand_model,color`)
+        .flush([
+          {
+            id: 'vehicle-1',
+            brand_model: 'Toyota Corolla',
+            color: 'Prata',
+            plate: 'ABC1D23',
+          },
+        ]);
+      httpTesting.expectOne(`${restUrl}/reviews?reviewed_id=eq.driver-female&select=*`).flush([
+        {
+          id: 'review-1',
+          ride_id: 'ride-reviewed-1',
+          reviewer_id: 'passenger-1',
+          reviewed_id: 'driver-female',
+          rating: 4,
+          created_at: '2099-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'review-2',
+          ride_id: 'ride-reviewed-2',
+          reviewer_id: 'passenger-2',
+          reviewed_id: 'driver-female',
+          rating: 5,
+          created_at: '2099-01-02T00:00:00.000Z',
+        },
+      ]);
+
+      const result = await promise;
+      expect(result).toMatchObject({
+        id: 'ride-123',
+        women_only: true,
+        driver: {
+          id: 'driver-female',
+          name: 'Ana Souza',
+          gender: 'female',
+          avatar_url: 'https://example.com/ana.jpg',
+          average_rating: 4.5,
+        },
+        vehicle: {
+          id: 'vehicle-1',
+          brand_model: 'Toyota Corolla',
+          color: 'Prata',
+        },
+      });
+      expect(result?.vehicle).not.toHaveProperty('plate');
+    });
+
+    it('retorna null quando a carona não existe (resposta vazia) (CA3)', async () => {
+      const promise = service.getRideById('999999');
+
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.999999&select=*`);
+      req.flush([]);
+
+      await expect(promise).resolves.toBeNull();
+    });
+
+    it('retorna null quando a API responde HTTP 404 (CA3)', async () => {
+      const promise = service.getRideById('999999');
+
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.999999&select=*`);
+      req.flush({ message: 'Not Found' }, { status: 404, statusText: 'Not Found' });
+
+      await expect(promise).resolves.toBeNull();
+    });
+
+    it('lança SessionExpiredError quando a API responde HTTP 401 (CA7)', async () => {
+      const promise = service.getRideById('ride-123');
+
+      const req = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-123&select=*`);
+      req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(promise).rejects.toThrow(SessionExpiredError);
+    });
+
+    it('propaga erro em HTTP 500 ou falha de rede (CA6)', async () => {
+      const serverErrorPromise = service.getRideById('ride-123');
+      const serverReq = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-123&select=*`);
+      serverReq.flush(
+        { message: 'Internal Server Error' },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+
+      await expect(serverErrorPromise).rejects.toMatchObject({ status: 500 });
+
+      const networkErrorPromise = service.getRideById('ride-123');
+      const networkReq = httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-123&select=*`);
+      networkReq.error(new ProgressEvent('error'));
+
+      await expect(networkErrorPromise).rejects.toBeDefined();
+    });
+  });
 });

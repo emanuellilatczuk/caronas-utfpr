@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { AuthService } from './core/services/auth.service';
 import { User } from './core/models/user.model';
+import { NotFoundComponent } from './shared/pages/not-found/not-found.component';
 
 describe('App Routes Integration', () => {
   let router: Router;
@@ -102,9 +104,11 @@ describe('App Routes Integration', () => {
       expect(router.url).toBe('/home');
     });
 
-    it('deve redirecionar rota desconhecida (wildcard) para /home', async () => {
-      await router.navigateByUrl('/rota-inexistente');
-      expect(router.url).toBe('/home');
+    it('deve exibir NotFoundComponent para rota desconhecida (wildcard) sem redirecionar para /home', async () => {
+      const harness = await RouterTestingHarness.create();
+      const component = await harness.navigateByUrl('/rota-inexistente', NotFoundComponent);
+      expect(component).toBeInstanceOf(NotFoundComponent);
+      expect(router.url).toBe('/rota-inexistente');
     });
   });
 

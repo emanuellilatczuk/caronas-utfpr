@@ -1,5 +1,11 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { rideDetailResolver } from './features/rides/resolvers/ride-detail.resolver';
+
+const loadNotFoundComponent = () =>
+  import('./shared/pages/not-found/not-found.component').then(
+    (m) => m.NotFoundComponent
+  );
 
 export const routes: Routes = [
   {
@@ -46,6 +52,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/rides/pages/ride-form/ride-form.component').then(
         (m) => m.RideFormComponent
+      ),
+  },
+  {
+    path: 'rides/:id',
+    canActivate: [authGuard],
+    resolve: { resolution: rideDetailResolver },
+    loadComponent: () =>
+      import('./features/rides/pages/ride-detail/ride-detail.component').then(
+        (m) => m.RideDetailComponent
       ),
   },
   {
@@ -103,7 +118,11 @@ export const routes: Routes = [
     redirectTo: '/home',
   },
   {
+    path: 'not-found',
+    loadComponent: loadNotFoundComponent,
+  },
+  {
     path: '**',
-    redirectTo: 'home',
+    loadComponent: loadNotFoundComponent,
   },
 ];

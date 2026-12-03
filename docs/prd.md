@@ -223,7 +223,7 @@
 
 ---
 
-### US09 — Detalhe de Carona e Página Não Encontrada · `Must Have` · `S` · Status: `Ready`
+### US09 — Detalhe de Carona e Página Não Encontrada · `Must Have` · `S` · Status: `Done`
 
 **Como** Usuário autenticado,
 **eu quero** visualizar os detalhes completos de uma carona específica (oferecida ou disponível/solicitada) e ser direcionado a uma página de não encontrada caso a carona ou rota não exista,
@@ -231,9 +231,9 @@
 
 **Critérios de aceite:**
 
-- [ ] **Dado** que sou um Usuário autenticado e acesso a rota de detalhes de uma carona existente (/rides/:id), **quando** a navegação ocorre, **então** o sistema busca os dados da carona antes de exibir a tela e mostra origem, destino, data, horário, vagas disponíveis, dados do veículo e informações do motorista.
-- [ ] **Dado** que tento acessar os detalhes de uma carona com identificador inexistente (ex.: /rides/999999), **quando** o sistema processa a rota, **então** sou redirecionado para a página de "Página não encontrada" com opção de retorno para o início.
-- [ ] **Dado** que digito ou acesso qualquer endereço inválido que não corresponde a nenhuma rota da aplicação (ex.: /qualquer-coisa), **quando** o roteador avalia as rotas, **então** o sistema exibe a página de "Página não encontrada" com um link ou botão para voltar à página inicial.
+- [x] **Dado** que sou um Usuário autenticado e acesso a rota de detalhes de uma carona existente (/rides/:id), **quando** a navegação ocorre, **então** o sistema busca os dados da carona antes de exibir a tela e mostra origem, destino, data, horário, vagas disponíveis, dados do veículo e informações do motorista.
+- [x] **Dado** que tento acessar os detalhes de uma carona com identificador inexistente (ex.: /rides/999999), **quando** o sistema processa a rota, **então** sou redirecionado para a página de "Página não encontrada" com opção de retorno para o início.
+- [x] **Dado** que digito ou acesso qualquer endereço inválido que não corresponde a nenhuma rota da aplicação (ex.: /qualquer-coisa), **quando** o roteador avalia as rotas, **então** o sistema exibe a página de "Página não encontrada" com um link ou botão para voltar à página inicial.
 
 **Regras relacionadas:** RN06, RN10
 
