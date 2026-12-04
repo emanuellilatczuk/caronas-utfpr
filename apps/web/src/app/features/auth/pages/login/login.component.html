@@ -131,7 +131,7 @@
       <div class="pt-2">
         <button
           type="submit"
-          [disabled]="form.invalid || loading()"
+          [disabled]="form.invalid || loading() || isOffline()"
           class="w-full py-3.5 px-4 rounded-xl bg-primaria text-texto-inverso font-semibold text-sm shadow-md shadow-primaria/25 hover:bg-primaria-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primaria disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
         >
           @if (loading()) {
@@ -149,6 +149,7 @@
             </svg>
           }
         </button>
+        <app-offline-notice />
       </div>
     </form>
   </main>

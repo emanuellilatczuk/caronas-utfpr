@@ -19,6 +19,7 @@ import { environment } from '../../../../../environments/environment';
 import { SavedRoutesComponent } from './saved-routes.component';
 import { CepSearchInputComponent } from '../../components/cep-search-input/cep-search-input.component';
 import { AuthService } from '../../../../core/services/auth.service';
+import { OFFLINE_ACTION_ERROR_MESSAGE } from '../../../../core/services/network-status.service';
 import { RideService } from '../../../../core/services/ride.service';
 import { SavedRouteService } from '../../../../core/services/saved-route.service';
 import { ViaCepService } from '../../../../core/services/viacep.service';
@@ -586,6 +587,122 @@ describe('SavedRoutesComponent', () => {
     );
     expect(fixture.componentInstance.savedRoutes()[0]?.name).toBe('Casa — Campus');
     expect(navigateSpy).toHaveBeenCalledWith(['/profile/saved-routes']);
+  });
+
+  it('desabilita salvar, editar e excluir com aviso visível offline, bloqueia envio por Enter e reabilita ao reconectar (CA2, CA3)', async () => {
+    getSavedRoutes.mockResolvedValue([
+      {
+        id: 'route-1',
+        user_id: 'user-1',
+        name: 'Casa UTFPR',
+        origin: 'Rua A',
+        destination: 'UTFPR',
+        preferred_time: '08:00',
+        days_of_week: ['monday'],
+        women_only: false,
+        created_at: '2026-01-01',
+      } satisfies SavedRoute,
+    ]);
+    await fixture.componentInstance.refreshSavedRoutes();
+    fixture.componentInstance.savedRouteForm.patchValue({
+      name: 'Nova Rota',
+      origin: 'Rua B',
+      destination: 'UTFPR',
+      preferredTime: '09:00',
+    });
+    fixture.componentInstance.selectedDays.set(['tuesday']);
+    fixture.componentInstance.syncDaysToForm();
+    fixture.detectChanges();
+
+    const saveBtn = fixture.debugElement.query(By.css('[data-testid="save-saved-route"]'))
+      .nativeElement as HTMLButtonElement;
+    const editBtn = fixture.debugElement.query(By.css('[data-testid="edit-saved-route"]'))
+      .nativeElement as HTMLButtonElement;
+    const deleteBtn = fixture.debugElement.query(By.css('[data-testid="delete-saved-route"]'))
+      .nativeElement as HTMLButtonElement;
+
+    expect(saveBtn.disabled).toBe(false);
+    expect(editBtn.disabled).toBe(false);
+    expect(deleteBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+
+    window.dispatchEvent(new Event('offline'));
+    fixture.detectChanges();
+
+    expect(saveBtn.disabled).toBe(true);
+    expect(editBtn.disabled).toBe(true);
+    expect(deleteBtn.disabled).toBe(true);
+    const notices = fixture.debugElement.queryAll(By.css('[data-testid="offline-notice"]'));
+    expect(notices.length).toBeGreaterThanOrEqual(1);
+    expect(notices[0].nativeElement.textContent).toContain(
+      'Ação indisponível sem conexão com a internet.',
+    );
+
+    await fixture.componentInstance.onSubmit();
+    await fixture.componentInstance.deleteRoute(fixture.componentInstance.savedRoutes()[0]);
+    expect(createSavedRoute).not.toHaveBeenCalled();
+    expect(deleteSavedRoute).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+
+    expect(saveBtn.disabled).toBe(false);
+    expect(editBtn.disabled).toBe(false);
+    expect(deleteBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+  });
+
+  it('encerra loading, preserva os campos preenchidos e exibe erro de conexão em falha de rede ao salvar ou excluir (CA5)', async () => {
+    fixture.componentInstance.savedRouteForm.patchValue({
+      name: 'Casa — Campus',
+      origin: 'Rua das Flores, 100',
+      destination: 'UTFPR Campus',
+      preferredTime: '07:30',
+    });
+    fixture.componentInstance.selectedDays.set(['monday', 'wednesday']);
+    fixture.componentInstance.syncDaysToForm();
+    fixture.detectChanges();
+
+    createSavedRoute.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.saving()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain(OFFLINE_ACTION_ERROR_MESSAGE);
+    expect(fixture.componentInstance.savedRouteForm.controls.name.value).toBe('Casa — Campus');
+    expect(fixture.componentInstance.savedRouteForm.controls.origin.value).toBe(
+      'Rua das Flores, 100',
+    );
+    expect(fixture.componentInstance.savedRouteForm.controls.destination.value).toBe('UTFPR Campus');
+    expect(fixture.componentInstance.savedRouteForm.controls.preferredTime.value).toBe('07:30');
+    expect(fixture.componentInstance.selectedDays()).toEqual(['monday', 'wednesday']);
+
+    getSavedRoutes.mockResolvedValue([
+      {
+        id: 'route-1',
+        user_id: 'user-1',
+        name: 'Casa UTFPR',
+        origin: 'Rua A',
+        destination: 'UTFPR',
+        preferred_time: '08:00',
+        days_of_week: ['monday'],
+        women_only: false,
+        created_at: '2026-01-01',
+      } satisfies SavedRoute,
+    ]);
+    await fixture.componentInstance.refreshSavedRoutes();
+    fixture.detectChanges();
+
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    deleteSavedRoute.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fixture.componentInstance.deleteRoute(fixture.componentInstance.savedRoutes()[0]);
+    fixture.detectChanges();
+
+    expect(
+      fixture.debugElement.query(By.css('[data-testid="saved-route-delete-error"]')).nativeElement
+        .textContent,
+    ).toContain(OFFLINE_ACTION_ERROR_MESSAGE);
+    confirmSpy.mockRestore();
   });
 });
 

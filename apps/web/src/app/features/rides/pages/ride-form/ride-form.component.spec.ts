@@ -420,6 +420,100 @@ describe('RideFormComponent', () => {
 
     expect(router.navigateByUrl).toHaveBeenCalledWith('/rides');
   });
+
+  it('desabilita o botão Publicar e exibe aviso visível em modo offline, impedindo submit via Enter, e reabilita ao voltar online (CA2, CA3)', async () => {
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('total-seats', '3');
+    setInputValue('vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(false);
+
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+    fixture.detectChanges();
+
+    expect(submitButton.disabled).toBe(true);
+    const notice = fixture.nativeElement.querySelector(
+      '[data-testid="offline-notice"]',
+    ) as HTMLElement | null;
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(createRideMock).not.toHaveBeenCalled();
+
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+
+    expect(submitButton.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+  });
+
+  it('sai de loading, preserva os dados preenchidos e exibe erro de conexão quando a rede cai durante a publicação (CA5)', async () => {
+    let rejectCreate!: (reason?: unknown) => void;
+    createRideMock.mockImplementationOnce(
+      () =>
+        new Promise<Ride>((_resolve, reject) => {
+          rejectCreate = reject;
+        }),
+    );
+
+    setInputValue('origin', 'UTFPR Campus');
+    setInputValue('destination', 'Terminal Central');
+    setInputValue('departure-time', '2099-05-10T09:00');
+    setInputValue('total-seats', '3');
+    setInputValue('vehicle-id', 'veh-1');
+    fixture.detectChanges();
+
+    const form = fixture.nativeElement.querySelector('[data-testid="ride-form"]') as HTMLFormElement;
+    const submitButton = fixture.nativeElement.querySelector(
+      '[data-testid="submit-ride"]',
+    ) as HTMLButtonElement;
+
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(submitButton.disabled).toBe(true);
+
+    rejectCreate(new TypeError('Failed to fetch'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(submitButton.disabled).toBe(false);
+    const errorAlert = fixture.nativeElement.querySelector(
+      '[data-testid="submit-error"]',
+    ) as HTMLElement | null;
+    expect(errorAlert?.textContent).toContain(
+      'Não foi possível concluir a operação por falta de conexão com a internet.',
+    );
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="origin"]') as HTMLInputElement).value,
+    ).toBe('UTFPR Campus');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="destination"]') as HTMLInputElement)
+        .value,
+    ).toBe('Terminal Central');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="departure-time"]') as HTMLInputElement)
+        .value,
+    ).toBe('2099-05-10T09:00');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="total-seats"]') as HTMLInputElement)
+        .value,
+    ).toBe('3');
+    expect(
+      (fixture.nativeElement.querySelector('[data-testid="vehicle-id"]') as HTMLSelectElement)
+        .value,
+    ).toBe('veh-1');
+  });
 });
 
 describe('RideFormComponent + errorInterceptor (CA13)', () => {

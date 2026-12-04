@@ -7,14 +7,18 @@ import { Gender, User } from '../models/user.model';
 import { Ride, RideReview, RideSearchCriteria, RideVehicle } from '../models/ride.model';
 import { VehicleWithLock } from '../models/vehicle.model';
 import { AuthService } from './auth.service';
+import { NetworkStatusService } from './network-status.service';
+import { OfflineCacheService } from './offline-cache.service';
 import { CreateRideInput, RideService, SessionExpiredError } from './ride.service';
 import { VehicleService } from './vehicle.service';
 
 describe('RideService', () => {
   let service: RideService;
   let httpTesting: HttpTestingController;
+  let offlineCache: OfflineCacheService;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
   let vehiclesSignal: ReturnType<typeof signal<VehicleWithLock[]>>;
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
 
   const restUrl = `${environment.supabaseUrl}/rest/v1`;
 
@@ -43,7 +47,9 @@ describe('RideService', () => {
   });
 
   beforeEach(() => {
+    localStorage.clear();
     currentUserSignal = signal<User | null>(driver('driver-female', 'female'));
+    isOfflineSignal = signal<boolean>(false);
     vehiclesSignal = signal<VehicleWithLock[]>([
       {
         id: 'vehicle-1',
@@ -75,14 +81,25 @@ describe('RideService', () => {
             getVehicles: async () => vehiclesSignal(),
           },
         },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
+            isOnline: () => !isOfflineSignal(),
+          },
+        },
       ],
     });
 
     service = TestBed.inject(RideService);
     httpTesting = TestBed.inject(HttpTestingController);
+    offlineCache = TestBed.inject(OfflineCacheService);
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    httpTesting.verify();
+    localStorage.clear();
+  });
 
   describe('createRide', () => {
     const input: CreateRideInput = {
@@ -1181,6 +1198,59 @@ describe('RideService', () => {
         'Não foi possível finalizar a carona. Tente novamente.',
       );
       expect(service.inProgressRides().map((r) => r.id)).toEqual(['ride-err-2']);
+    });
+  });
+
+  describe('cache offline (CA4)', () => {
+    it('deve persistir myRides no localStorage ao carregar online e fazer fallback quando offline', async () => {
+      const driverRide = ride('ride-cached-1', { driver_id: 'driver-female', status: 'open' });
+
+      const loadPromise = service.loadMyRides();
+      httpTesting.expectOne(`${restUrl}/rides?select=*`).flush([driverRide]);
+      httpTesting
+        .expectOne(`${restUrl}/users?select=*`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?select=*`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${restUrl}/reviews?select=*`).flush([]);
+      await loadPromise;
+
+      expect(offlineCache.getMyRides('driver-female')?.map((r) => r.id)).toEqual([
+        'ride-cached-1',
+      ]);
+
+      isOfflineSignal.set(true);
+      const offlineRides = await service.loadMyRides();
+      httpTesting.expectNone(`${restUrl}/rides?select=*`);
+      expect(offlineRides.map((r) => r.id)).toEqual(['ride-cached-1']);
+      expect(service.myRides().map((r) => r.id)).toEqual(['ride-cached-1']);
+    });
+
+    it('deve persistir detalhe da carona em getRideById online e retornar do cache quando offline', async () => {
+      const detailRide = ride('ride-detail-1', { driver_id: 'driver-female', status: 'open' });
+
+      const onlinePromise = service.getRideById('ride-detail-1');
+      httpTesting.expectOne(`${restUrl}/rides?id=eq.ride-detail-1&select=*`).flush([detailRide]);
+      await Promise.resolve();
+      httpTesting
+        .expectOne(`${restUrl}/users?id=eq.driver-female&select=*`)
+        .flush([driver('driver-female', 'female')]);
+      httpTesting
+        .expectOne(`${restUrl}/vehicles?id=eq.vehicle-1&select=id,brand_model,color`)
+        .flush([{ id: 'vehicle-1', brand_model: 'Toyota Corolla', color: 'Prata' }]);
+      httpTesting.expectOne(`${restUrl}/reviews?reviewed_id=eq.driver-female&select=*`).flush([]);
+      const onlineResult = await onlinePromise;
+
+      expect(onlineResult?.id).toBe('ride-detail-1');
+      expect(offlineCache.getRideDetail('driver-female', 'ride-detail-1')?.id).toBe(
+        'ride-detail-1',
+      );
+
+      isOfflineSignal.set(true);
+      const offlineResult = await service.getRideById('ride-detail-1');
+      httpTesting.expectNone(`${restUrl}/rides?id=eq.ride-detail-1&select=*`);
+      expect(offlineResult?.id).toBe('ride-detail-1');
     });
   });
 });

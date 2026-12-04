@@ -11,6 +11,7 @@ import {
 import { Ride } from '../../../core/models/ride.model';
 import { User } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../core/services/network-status.service';
 import { RideService, SessionExpiredError } from '../../../core/services/ride.service';
 import { resolveRideDetail, rideDetailResolver } from './ride-detail.resolver';
 
@@ -18,6 +19,7 @@ describe('rideDetailResolver', () => {
   let router: Router;
   let getRideByIdSpy: ReturnType<typeof vi.fn<(id: string) => Promise<Ride | null>>>;
   let currentUserSignal: ReturnType<typeof signal<User | null>>;
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
 
   const createUser = (gender: User['gender']): User => ({
     id: 'user-1',
@@ -64,6 +66,7 @@ describe('rideDetailResolver', () => {
   beforeEach(() => {
     getRideByIdSpy = vi.fn<(id: string) => Promise<Ride | null>>();
     currentUserSignal = signal<User | null>(createUser('male'));
+    isOfflineSignal = signal(false);
 
     TestBed.configureTestingModule({
       providers: [
@@ -78,6 +81,12 @@ describe('rideDetailResolver', () => {
           provide: AuthService,
           useValue: {
             currentUser: currentUserSignal.asReadonly(),
+          },
+        },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
           },
         },
       ],
@@ -183,6 +192,29 @@ describe('rideDetailResolver', () => {
     expect(result).toEqual({ status: 'error', rideId: 'ride-123' });
   });
 
+  it('deve retornar { status: "loaded", ride } offline quando a carona está em cache (CA4)', async () => {
+    isOfflineSignal.set(true);
+    const ride = createRide();
+    getRideByIdSpy.mockResolvedValue(ride);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      rideDetailResolver(createRoute('ride-123'), createState('/rides/ride-123')),
+    );
+
+    expect(result).toEqual({ status: 'loaded', ride });
+  });
+
+  it('deve retornar { status: "error", rideId } offline quando a carona não está em cache, sem redirecionar para /not-found (CA4)', async () => {
+    isOfflineSignal.set(true);
+    getRideByIdSpy.mockResolvedValue(null);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      rideDetailResolver(createRoute('ride-123'), createState('/rides/ride-123')),
+    );
+
+    expect(result).toEqual({ status: 'error', rideId: 'ride-123' });
+  });
+
   describe('resolveRideDetail', () => {
     it('deve retornar { status: "redirect", redirectTo: "/not-found" } quando id for nulo', async () => {
       const result = await resolveRideDetail(null, { getRideById: getRideByIdSpy }, 'male');
@@ -214,6 +246,19 @@ describe('rideDetailResolver', () => {
       const result = await resolveRideDetail('ride-123', { getRideById: getRideByIdSpy }, 'female');
 
       expect(result).toEqual({ status: 'loaded', ride });
+    });
+
+    it('deve retornar { status: "error", rideId } quando offline e carona não está em cache', async () => {
+      getRideByIdSpy.mockResolvedValue(null);
+
+      const result = await resolveRideDetail(
+        'ride-123',
+        { getRideById: getRideByIdSpy },
+        'male',
+        true,
+      );
+
+      expect(result).toEqual({ status: 'error', rideId: 'ride-123' });
     });
   });
 });

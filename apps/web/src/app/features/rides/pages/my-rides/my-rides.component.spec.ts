@@ -1616,4 +1616,322 @@ describe('MyRidesComponent', () => {
       expect(loadPassengerRequestsMock).toHaveBeenCalledTimes(2);
     });
   });
+
+  describe('Consulta offline (US10 Tarefa 4)', () => {
+    it('mantém a listagem de caronas em cache visível se loadMyRides falhar ao perder rede (CA1, CA4)', async () => {
+      const openRide = makeRide('ride-cached-driver', {
+        origin: 'UTFPR Sede',
+        destination: 'Terminal Guadalupe',
+        status: 'open',
+      });
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      loadMyRidesMock.mockRejectedValue(new Error('Sem conexão'));
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const openGroup = fixture.nativeElement.querySelector(
+        '[data-testid="group-open"]',
+      ) as HTMLElement;
+      expect(openGroup).toBeTruthy();
+      expect(openGroup.textContent).toContain('UTFPR Sede');
+      expect(openGroup.textContent).toContain('Terminal Guadalupe');
+    });
+
+    it('mantém a última carona confirmada e o PIN de embarque visíveis na aba Como passageiro após queda de rede (CA1, CA4)', async () => {
+      const acceptedReq = makePassengerRequest('req-confirmed-offline', {
+        status: 'accepted',
+        pin_code: '4829',
+        ride: makeRide('ride-conf', {
+          origin: 'Campus Ecoville',
+          destination: 'Shopping Estação',
+          status: 'open',
+        }),
+      });
+      passengerRequestsSignal.set([acceptedReq]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // Simula perda de rede e falha na tentativa de recarga ao trocar para a aba passageiro
+      window.dispatchEvent(new Event('offline'));
+      loadPassengerRequestsMock.mockRejectedValue(new Error('Sem conexão'));
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="passenger-load-error"]'),
+      ).toBeNull();
+      const card = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-request-card-req-confirmed-offline"]',
+      ) as HTMLElement;
+      expect(card).toBeTruthy();
+      expect(card.textContent).toContain('Reserva Confirmada');
+      expect(card.textContent).toContain('Campus Ecoville');
+      expect(card.textContent).toContain('Shopping Estação');
+      const pin = card.querySelector('[data-testid="boarding-pin-code"]') as HTMLElement;
+      expect(pin).toBeTruthy();
+      expect(pin.textContent?.trim()).toBe('4829');
+    });
+
+    it('exibe listagem em cache, última carona confirmada e PIN ao abrir /rides já offline (CA4)', async () => {
+      const cachedRide = makeRide('ride-open-cached', {
+        origin: 'Campus Curitiba',
+        destination: 'Batel',
+        status: 'open',
+      });
+      const cachedAccepted = makePassengerRequest('req-cached-accepted', {
+        status: 'accepted',
+        pin_code: '7391',
+        ride: makeRide('ride-a-cached', {
+          origin: 'UTFPR Neoville',
+          destination: 'Centro',
+          status: 'open',
+        }),
+      });
+
+      loadMyRidesMock.mockImplementation(async () => {
+        myRidesSignal.set([cachedRide]);
+        openRidesSignal.set([cachedRide]);
+        return [cachedRide];
+      });
+      loadPassengerRequestsMock.mockImplementation(async () => {
+        passengerRequestsSignal.set([cachedAccepted]);
+        return [cachedAccepted];
+      });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Campus Curitiba');
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const card = fixture.nativeElement.querySelector(
+        '[data-testid="passenger-request-card-req-cached-accepted"]',
+      ) as HTMLElement;
+      expect(card).toBeTruthy();
+      expect(card.textContent).toContain('UTFPR Neoville');
+      expect(
+        card.querySelector('[data-testid="boarding-pin-code"]')?.textContent?.trim(),
+      ).toBe('7391');
+    });
+
+    it('desabilita ações do motorista e do passageiro com aviso visível offline e reabilita ao voltar online (CA2, CA3)', async () => {
+      const openRide = makeRide('ride-open-1', { status: 'open' });
+      const inProgressRide = makeRide('ride-prog-1', { status: 'in_progress' });
+      const pendingReq = makeDriverRequest('req-pending-1', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+      });
+      const acceptedReq = makeDriverRequest('req-accepted-1', {
+        ride_id: 'ride-open-1',
+        status: 'accepted',
+        validated_at: undefined,
+      });
+      const validatedReq = makeDriverRequest('req-validated-1', {
+        ride_id: 'ride-open-1',
+        status: 'accepted',
+        validated_at: '2026-01-01T10:00:00.000Z',
+      });
+      const passengerPending = makePassengerRequest('pass-pending-1', {
+        status: 'pending',
+      });
+
+      myRidesSignal.set([openRide, inProgressRide]);
+      openRidesSignal.set([openRide]);
+      inProgressRidesSignal.set([inProgressRide]);
+      driverRequestsByRideSignal.set({
+        'ride-open-1': [pendingReq, acceptedReq, validatedReq],
+      });
+      passengerRequestsSignal.set([passengerPending]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-accepted-1"]',
+      ) as HTMLInputElement;
+      pinInput.value = '1234';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const acceptBtn = fixture.nativeElement.querySelector(
+        '[data-testid="accept-request-btn"]',
+      ) as HTMLButtonElement;
+      const rejectBtn = fixture.nativeElement.querySelector(
+        '[data-testid="reject-request-btn"]',
+      ) as HTMLButtonElement;
+      const validatePinBtn = fixture.nativeElement.querySelector(
+        '[data-testid="validate-pin-btn-req-accepted-1"]',
+      ) as HTMLButtonElement;
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+      const cancelRideBtn = fixture.nativeElement.querySelector(
+        '[data-testid="cancel-ride-btn"]',
+      ) as HTMLButtonElement;
+      const completeBtn = fixture.nativeElement.querySelector(
+        '[data-testid="complete-ride-btn"]',
+      ) as HTMLButtonElement;
+
+      expect(acceptBtn.disabled).toBe(false);
+      expect(rejectBtn.disabled).toBe(false);
+      expect(validatePinBtn.disabled).toBe(false);
+      expect(startBtn.disabled).toBe(false);
+      expect(cancelRideBtn.disabled).toBe(false);
+      expect(completeBtn.disabled).toBe(false);
+
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+      fixture.detectChanges();
+
+      expect(acceptBtn.disabled).toBe(true);
+      expect(rejectBtn.disabled).toBe(true);
+      expect(validatePinBtn.disabled).toBe(true);
+      expect(startBtn.disabled).toBe(true);
+      expect(cancelRideBtn.disabled).toBe(true);
+      expect(completeBtn.disabled).toBe(true);
+
+      const driverNotice = fixture.nativeElement.querySelector(
+        '[data-testid="offline-notice"]',
+      ) as HTMLElement | null;
+      expect(driverNotice).not.toBeNull();
+      expect(driverNotice?.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+      // Retorno antecipado nos métodos caso sejam chamados diretamente offline
+      await fixture.componentInstance.acceptRequest(pendingReq, openRide);
+      await fixture.componentInstance.rejectRequest(pendingReq, openRide);
+      await fixture.componentInstance.validatePin(acceptedReq, openRide);
+      await fixture.componentInstance.startRide(openRide);
+      await fixture.componentInstance.completeRide(inProgressRide);
+      await fixture.componentInstance.requestCancel(openRide);
+      expect(acceptRequestMock).not.toHaveBeenCalled();
+      expect(rejectRequestMock).not.toHaveBeenCalled();
+      expect(validateBoardingPinMock).not.toHaveBeenCalled();
+      expect(startRideMock).not.toHaveBeenCalled();
+      expect(completeRideMock).not.toHaveBeenCalled();
+      expect(countAffectedPassengersMock).not.toHaveBeenCalled();
+
+      // Verifica aba passageiro offline
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      const cancelPendingBtn = fixture.nativeElement.querySelector(
+        '[data-testid="cancel-pending-request-btn"]',
+      ) as HTMLButtonElement;
+      expect(cancelPendingBtn.disabled).toBe(true);
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="offline-notice"]'),
+      ).not.toBeNull();
+
+      await fixture.componentInstance.cancelPendingRequest(passengerPending);
+      expect(cancelRequestMock).not.toHaveBeenCalled();
+
+      // Volta online e verifica reabilitação
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+      window.dispatchEvent(new Event('online'));
+      fixture.detectChanges();
+
+      expect(cancelPendingBtn.disabled).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-driver"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="accept-request-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="start-ride-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="complete-ride-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+    });
+
+    it('sai de loading, preserva PIN digitado e exibe erro de conexão quando a rede cai ao validar PIN (CA5)', async () => {
+      const openRide = makeRide('ride-open-pin', { status: 'open' });
+      const acceptedReq = makeDriverRequest('req-accepted-pin', {
+        ride_id: 'ride-open-pin',
+        status: 'accepted',
+        validated_at: undefined,
+      });
+
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      driverRequestsByRideSignal.set({ 'ride-open-pin': [acceptedReq] });
+
+      let rejectValidate!: (reason?: unknown) => void;
+      validateBoardingPinMock.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectValidate = reject;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-accepted-pin"]',
+      ) as HTMLInputElement;
+      pinInput.value = '4829';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const validateBtn = fixture.nativeElement.querySelector(
+        '[data-testid="validate-pin-btn-req-accepted-pin"]',
+      ) as HTMLButtonElement;
+      validateBtn.click();
+      fixture.detectChanges();
+
+      expect(validateBtn.disabled).toBe(true);
+      expect(validateBtn.textContent).toContain('Validando...');
+
+      rejectValidate(new TypeError('Failed to fetch'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(validateBtn.disabled).toBe(false);
+      expect(validateBtn.textContent).toContain('Validar PIN');
+      expect(pinInput.value).toBe('4829');
+      const errorAlert = fixture.nativeElement.querySelector(
+        '[data-testid="driver-action-error"]',
+      ) as HTMLElement | null;
+      expect(errorAlert?.textContent).toContain(
+        'Não foi possível concluir a operação por falta de conexão com a internet.',
+      );
+    });
+  });
 });

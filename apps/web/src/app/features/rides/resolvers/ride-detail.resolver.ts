@@ -3,6 +3,7 @@ import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 import { Ride } from '../../../core/models/ride.model';
 import { User } from '../../../core/models/user.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../core/services/network-status.service';
 import { RideService, SessionExpiredError } from '../../../core/services/ride.service';
 
 export type RideDetailResolution =
@@ -22,6 +23,7 @@ export async function resolveRideDetail(
   id: string | null,
   rideService: Pick<RideService, 'getRideById'>,
   userGender: User['gender'] | undefined,
+  isOffline = false,
 ): Promise<RideDetailResult> {
   if (!id) {
     return { status: 'redirect', redirectTo: '/not-found' };
@@ -30,6 +32,9 @@ export async function resolveRideDetail(
   try {
     const ride = await rideService.getRideById(id);
     if (!ride) {
+      if (isOffline) {
+        return { status: 'error', rideId: id };
+      }
       return { status: 'redirect', redirectTo: '/not-found' };
     }
 
@@ -56,12 +61,14 @@ export async function resolveRideDetail(
 export const rideDetailResolver: ResolveFn<RideDetailResolution> = async (route) => {
   const rideService = inject(RideService);
   const authService = inject(AuthService);
+  const networkStatus = inject(NetworkStatusService);
   const router = inject(Router);
 
   const result = await resolveRideDetail(
     route.paramMap.get('id'),
     rideService,
     authService.currentUser()?.gender,
+    networkStatus.isOffline(),
   );
 
   if (result.status === 'redirect') {

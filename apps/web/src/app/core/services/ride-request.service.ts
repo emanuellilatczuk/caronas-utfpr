@@ -9,7 +9,9 @@ import {
 } from '../models/ride-request.model';
 import { Ride } from '../models/ride.model';
 import { AuthService } from './auth.service';
+import { NetworkStatusService } from './network-status.service';
 import { NotificationService } from './notification.service';
+import { OfflineCacheService } from './offline-cache.service';
 import { SessionExpiredError } from './ride.service';
 
 const MINUTE_MS = 60 * 1000;
@@ -49,7 +51,9 @@ export function calculateRequestExpiresAt(departureTime: string, now = new Date(
 export class RideRequestService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly notificationService = inject(NotificationService);
+  private readonly offlineCache = inject(OfflineCacheService);
   private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   private readonly passengerRequestsSignal = signal<PassengerRideRequest[]>([]);
@@ -96,6 +100,15 @@ export class RideRequestService {
       return [];
     }
 
+    if (this.networkStatus.isOffline()) {
+      const cached = this.offlineCache.getPassengerRequests(user.id);
+      if (cached !== null) {
+        this.passengerRequestsSignal.set(cached);
+        return cached;
+      }
+      return this.passengerRequestsSignal();
+    }
+
     try {
       const rows = await firstValueFrom(
         this.http.get<PassengerRideRequest[]>(`${this.restUrl}/ride_requests`, {
@@ -111,8 +124,16 @@ export class RideRequestService {
       const normalized = rows.map(normalizePassengerRequest);
       const resolved = await this.expireOverdueRequests(normalized, (req) => req.ride);
       this.passengerRequestsSignal.set(resolved);
+      this.offlineCache.savePassengerRequests(user.id, resolved);
       return resolved;
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 0) {
+        const cached = this.offlineCache.getPassengerRequests(user.id);
+        if (cached !== null) {
+          this.passengerRequestsSignal.set(cached);
+          return cached;
+        }
+      }
       throw mapRequestHttpError(error, LOAD_REQUESTS_ERROR_MESSAGE);
     }
   }
@@ -121,6 +142,18 @@ export class RideRequestService {
     const user = this.authService.currentUser();
     if (!user) {
       return [];
+    }
+
+    if (this.networkStatus.isOffline()) {
+      const cached = this.offlineCache.getDriverRequests(user.id, ride.id);
+      if (cached !== null) {
+        this.driverRequestsByRideSignal.update((current) => ({
+          ...current,
+          [ride.id]: cached,
+        }));
+        return cached;
+      }
+      return this.driverRequestsByRideSignal()[ride.id] ?? [];
     }
 
     try {
@@ -139,8 +172,19 @@ export class RideRequestService {
         ...current,
         [ride.id]: resolved,
       }));
+      this.offlineCache.saveDriverRequests(user.id, ride.id, resolved);
       return resolved;
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 0) {
+        const cached = this.offlineCache.getDriverRequests(user.id, ride.id);
+        if (cached !== null) {
+          this.driverRequestsByRideSignal.update((current) => ({
+            ...current,
+            [ride.id]: cached,
+          }));
+          return cached;
+        }
+      }
       throw mapRequestHttpError(error, LOAD_REQUESTS_ERROR_MESSAGE);
     }
   }

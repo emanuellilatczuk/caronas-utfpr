@@ -259,19 +259,23 @@
               </a>
             </div>
           } @else if (canRequestRide()) {
-            <button
-              type="button"
-              data-testid="request-ride-btn"
-              [disabled]="requesting()"
-              (click)="requestRide()"
-              class="flex w-full items-center justify-center rounded-xl bg-primaria px-5 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              @if (requesting()) {
-                Solicitando...
-              } @else {
-                Pedir Carona
-              }
-            </button>
+            <div>
+              <button
+                type="button"
+                data-testid="request-ride-btn"
+                [disabled]="requesting() || isOffline()"
+                (click)="requestRide()"
+                class="flex w-full items-center justify-center rounded-xl bg-primaria px-5 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-colors hover:bg-primaria-hover disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                @if (requesting()) {
+                  Solicitando...
+                } @else {
+                  Pedir Carona
+                }
+              </button>
+
+              <app-offline-notice />
+            </div>
           }
         </div>
       </section>

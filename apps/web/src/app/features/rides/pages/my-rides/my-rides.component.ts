@@ -8,23 +8,31 @@ import {
 } from '../../../../core/models/ride-request.model';
 import { Ride } from '../../../../core/models/ride.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import {
+  NetworkStatusService,
+  OFFLINE_ACTION_ERROR_MESSAGE,
+} from '../../../../core/services/network-status.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 
 type RidesTab = 'driver' | 'passenger';
 
 @Component({
   selector: 'app-my-rides',
-  imports: [DatePipe, RouterLink, BottomNavbarComponent],
+  imports: [DatePipe, RouterLink, BottomNavbarComponent, OfflineNoticeComponent],
   templateUrl: './my-rides.component.html',
 })
 export class MyRidesComponent implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly rideService = inject(RideService);
   private readonly rideRequestService = inject(RideRequestService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  readonly isOffline = this.networkStatus.isOffline;
 
   readonly currentUser = this.authService.currentUser;
   readonly activeTab = signal<RidesTab>('driver');
@@ -95,10 +103,13 @@ export class MyRidesComponent implements OnInit {
   }
 
   private async loadDriverRides(): Promise<void> {
+    this.loadError.set(null);
     try {
       await this.rideService.loadMyRides();
     } catch {
-      this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
+      if (this.myRides().length === 0) {
+        this.loadError.set('Não foi possível carregar suas caronas. Tente novamente.');
+      }
       return;
     } finally {
       this.loading.set(false);
@@ -125,10 +136,11 @@ export class MyRidesComponent implements OnInit {
   }
 
   private async loadPassengerRequests(): Promise<void> {
+    this.passengerLoadError.set(null);
     try {
       await this.rideRequestService.loadPassengerRequests();
     } catch (error: unknown) {
-      if (!(error instanceof SessionExpiredError)) {
+      if (!(error instanceof SessionExpiredError) && this.passengerRequests().length === 0) {
         this.passengerLoadError.set(
           'Não foi possível carregar suas solicitações. Tente novamente.',
         );
@@ -151,6 +163,10 @@ export class MyRidesComponent implements OnInit {
   }
 
   async requestCancel(ride: Ride): Promise<void> {
+    if (this.isOffline()) {
+      return;
+    }
+
     this.cancelError.set(null);
     this.affectedPassengersCount.set(0);
 
@@ -185,7 +201,7 @@ export class MyRidesComponent implements OnInit {
 
   async confirmCancel(): Promise<void> {
     const ride = this.ridePendingCancel();
-    if (!ride || this.cancelling()) {
+    if (this.isOffline() || !ride || this.cancelling()) {
       return;
     }
 
@@ -198,6 +214,11 @@ export class MyRidesComponent implements OnInit {
       this.ridePendingCancel.set(null);
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.cancelError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return;
       }
 
@@ -227,13 +248,16 @@ export class MyRidesComponent implements OnInit {
   }
 
   async cancelPendingRequest(request: PassengerRideRequest): Promise<void> {
-    if (this.cancellingRequestId() !== null) {
+    if (this.isOffline() || this.cancellingRequestId() !== null) {
       return;
     }
     await this.executeCancelRequest(request);
   }
 
   requestPassengerCancel(request: PassengerRideRequest): void {
+    if (this.isOffline()) {
+      return;
+    }
     this.passengerActionError.set(null);
     this.requestPendingCancel.set(request);
   }
@@ -248,7 +272,7 @@ export class MyRidesComponent implements OnInit {
 
   async confirmPassengerCancel(): Promise<void> {
     const request = this.requestPendingCancel();
-    if (!request || this.cancellingRequestId() !== null) {
+    if (this.isOffline() || !request || this.cancellingRequestId() !== null) {
       return;
     }
     const cancelled = await this.executeCancelRequest(request);
@@ -266,6 +290,11 @@ export class MyRidesComponent implements OnInit {
       return true;
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
+        return false;
+      }
+
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.passengerActionError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return false;
       }
 
@@ -319,7 +348,11 @@ export class MyRidesComponent implements OnInit {
   }
 
   async validatePin(request: DriverRideRequest, ride: Ride): Promise<void> {
-    if (this.validatingPinRequestId() !== null || !this.isPinValidFormat(request.id)) {
+    if (
+      this.isOffline() ||
+      this.validatingPinRequestId() !== null ||
+      !this.isPinValidFormat(request.id)
+    ) {
       return;
     }
 
@@ -345,6 +378,10 @@ export class MyRidesComponent implements OnInit {
       });
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
+        return;
+      }
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.driverActionError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return;
       }
       this.driverActionError.set(
@@ -396,7 +433,7 @@ export class MyRidesComponent implements OnInit {
     fallbackMessage: string,
     operation: () => Promise<unknown>,
   ): Promise<void> {
-    if (this.processingRideAction() !== null) {
+    if (this.isOffline() || this.processingRideAction() !== null) {
       return;
     }
 
@@ -407,6 +444,11 @@ export class MyRidesComponent implements OnInit {
       await operation();
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.driverActionError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return;
       }
 
@@ -447,7 +489,7 @@ export class MyRidesComponent implements OnInit {
     fallbackMessage: string,
     operation: () => Promise<void>,
   ): Promise<void> {
-    if (this.processingDriverRequest() !== null) {
+    if (this.isOffline() || this.processingDriverRequest() !== null) {
       return;
     }
 
@@ -465,6 +507,11 @@ export class MyRidesComponent implements OnInit {
 
   private async handleDriverRequestError(error: unknown, fallbackMessage: string): Promise<void> {
     if (error instanceof SessionExpiredError) {
+      return;
+    }
+
+    if (this.networkStatus.isNetworkFailure(error)) {
+      this.driverActionError.set(OFFLINE_ACTION_ERROR_MESSAGE);
       return;
     }
 

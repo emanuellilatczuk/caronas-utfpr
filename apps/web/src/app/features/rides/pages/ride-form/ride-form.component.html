@@ -393,7 +393,7 @@
           <button
             type="submit"
             data-testid="submit-ride"
-            [disabled]="form.invalid || submitting()"
+            [disabled]="form.invalid || submitting() || isOffline()"
             class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-all hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -403,6 +403,8 @@
             </svg>
             <span>Oferecer Carona</span>
           </button>
+
+          <app-offline-notice />
         </form>
       }
     </section>

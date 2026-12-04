@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { LoginCredentials, RegisterData } from '../models/user.model';
 import { AuthService } from './auth.service';
+import { OfflineCacheService } from './offline-cache.service';
 import { SupabaseService } from './supabase.service';
 
 describe('AuthService', () => {
@@ -317,6 +318,32 @@ describe('AuthService', () => {
       expect(freshService.currentUser()).toBeNull();
       expect(freshService.accessToken()).toBeNull();
       expect(freshService.isAuthenticated()).toBe(false);
+    });
+  });
+
+  describe('logout e limpeza de cache offline (CA6)', () => {
+    it('deve limpar todo o cache offline do localStorage no logout() mesmo se signOut() falhar', async () => {
+      localStorage.clear();
+      const cacheService = TestBed.inject(OfflineCacheService);
+      cacheService.savePassengerRequests('user-123', [
+        {
+          id: 'req-1',
+          ride_id: 'ride-1',
+          passenger_id: 'user-123',
+          status: 'accepted',
+          expires_at: '2026-12-10T17:00:00.000Z',
+          created_at: '2026-12-05T10:00:00.000Z',
+          pin_code: '9999',
+        },
+      ]);
+
+      mockAuth.signOut.mockRejectedValueOnce(new Error('Network error'));
+
+      await expect(service.logout()).rejects.toThrow('Network error');
+      expect(cacheService.getPassengerRequests('user-123')).toBeNull();
+      expect(service.currentUser()).toBeNull();
+      expect(service.accessToken()).toBeNull();
+      localStorage.clear();
     });
   });
 });

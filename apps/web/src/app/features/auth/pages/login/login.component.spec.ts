@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
+import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { AuthService } from '../../../../core/services/auth.service';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { LoginComponent } from './login.component';
 import { User } from '../../../../core/models/user.model';
 
@@ -11,6 +13,7 @@ describe('LoginComponent', () => {
   let fixture: ComponentFixture<LoginComponent>;
   let router: Router;
   let authServiceSpy: { login: ReturnType<typeof vi.fn> };
+  let isOfflineSignal: ReturnType<typeof signal<boolean>>;
 
   const mockUser: User = {
     id: 'user-login-1',
@@ -21,6 +24,7 @@ describe('LoginComponent', () => {
   };
 
   beforeEach(async () => {
+    isOfflineSignal = signal(false);
     authServiceSpy = {
       login: vi.fn().mockResolvedValue(mockUser),
     };
@@ -30,6 +34,13 @@ describe('LoginComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authServiceSpy },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOffline: isOfflineSignal.asReadonly(),
+            isOnline: () => !isOfflineSignal(),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -179,5 +190,78 @@ describe('LoginComponent', () => {
     // Preserva campos para nova tentativa
     expect(component.form.value.email).toBe('servidor@utfpr.edu.br');
     expect(component.form.value.password).toBe('minhaSenha123');
+  });
+
+  it('deve desabilitar o botão Entrar, exibir explicação visível offline e reabilitar ao reconectar (CA2, CA3)', () => {
+    component.form.setValue({
+      email: 'estudante@alunos.utfpr.edu.br',
+      password: 'minhaSenha123',
+    });
+    fixture.detectChanges();
+
+    const submitBtn = fixture.debugElement.query(By.css('button[type="submit"]'))
+      .nativeElement as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+
+    isOfflineSignal.set(true);
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(true);
+    const notice = fixture.debugElement.query(By.css('[data-testid="offline-notice"]'));
+    expect(notice).toBeTruthy();
+    expect(notice.nativeElement.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+    isOfflineSignal.set(false);
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(false);
+    expect(fixture.debugElement.query(By.css('[data-testid="offline-notice"]'))).toBeNull();
+  });
+
+  it('não deve submeter ao disparar onSubmit offline (ex.: tecla Enter) (CA2)', async () => {
+    component.form.setValue({
+      email: 'estudante@alunos.utfpr.edu.br',
+      password: 'minhaSenha123',
+    });
+    isOfflineSignal.set(true);
+    fixture.detectChanges();
+
+    await component.onSubmit();
+
+    expect(authServiceSpy.login).not.toHaveBeenCalled();
+    expect(component.loading()).toBe(false);
+  });
+
+  it('deve encerrar loading, preservar dados e exibir mensagem de falta de conexão se a rede cair durante o login (CA5)', async () => {
+    let rejectLogin!: (reason?: unknown) => void;
+    authServiceSpy.login.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectLogin = reject;
+        }),
+    );
+
+    component.form.setValue({
+      email: 'estudante@alunos.utfpr.edu.br',
+      password: 'minhaSenha123',
+    });
+    fixture.detectChanges();
+
+    const submitPromise = component.onSubmit();
+    fixture.detectChanges();
+    expect(component.loading()).toBe(true);
+
+    isOfflineSignal.set(true);
+    rejectLogin(new TypeError('Failed to fetch'));
+    await submitPromise;
+    fixture.detectChanges();
+
+    expect(component.loading()).toBe(false);
+    expect(component.form.value.email).toBe('estudante@alunos.utfpr.edu.br');
+    expect(component.form.value.password).toBe('minhaSenha123');
+    const alertEl = fixture.debugElement.query(By.css('[data-testid="alert-error"]'));
+    expect(alertEl).toBeTruthy();
+    expect(alertEl.nativeElement.textContent).toContain('conexão com a internet');
   });
 });

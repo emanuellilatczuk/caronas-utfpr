@@ -235,17 +235,20 @@
           </label>
         }
 
-        <button
-          type="submit"
-          [disabled]="searchForm.invalid"
-          class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-all hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:col-span-2"
-        >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <span>Buscar Caronas</span>
-        </button>
+        <div class="md:col-span-2">
+          <button
+            type="submit"
+            [disabled]="searchForm.invalid || searchState() === 'loading' || isOffline()"
+            class="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-all hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <span>Buscar Caronas</span>
+          </button>
+          <app-offline-notice />
+        </div>
       </form>
     </section>
 
@@ -385,7 +388,7 @@
                 <button
                   type="button"
                   data-testid="request-ride-btn"
-                  [disabled]="requestingRideId() === ride.id"
+                  [disabled]="requestingRideId() === ride.id || isOffline()"
                   (click)="requestRide(ride)"
                   class="inline-flex items-center gap-1.5 rounded-xl bg-primaria px-4 py-2 font-button-primary text-[12px] font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >

@@ -1,0 +1,10 @@
+@if (isOffline()) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="sticky top-0 z-50 flex w-full items-center justify-center gap-2 bg-perigo px-4 py-2 text-center font-subhead text-body font-semibold text-texto-inverso shadow-md"
+  >
+    <span aria-hidden="true" class="inline-block h-2 w-2 shrink-0 rounded-full bg-texto-inverso"></span>
+    <span>Você está offline</span>
+  </div>
+}

@@ -11,9 +11,11 @@ import {
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Ride } from '../../../../core/models/ride.model';
+import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 
 const NO_SEATS_AVAILABLE_MESSAGE = 'Esta carona não possui mais vagas disponíveis';
 
@@ -26,16 +28,18 @@ const trimRequiredValidator: ValidatorFn = (
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe, ReactiveFormsModule, BottomNavbarComponent],
+  imports: [DatePipe, ReactiveFormsModule, BottomNavbarComponent, OfflineNoticeComponent],
   templateUrl: './home.component.html',
 })
 export class HomeComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly rideService = inject(RideService);
   private readonly rideRequestService = inject(RideRequestService);
   private readonly router = inject(Router);
 
+  readonly isOffline = this.networkStatus.isOffline;
   readonly currentUser = this.authService.currentUser;
   readonly canSeeWomenOnlyFilter = computed(() => this.currentUser()?.gender === 'female');
   readonly searchState = signal<'not-searched' | 'loading' | 'results' | 'empty' | 'error'>(
@@ -69,6 +73,10 @@ export class HomeComponent implements OnInit {
   }
 
   async onSearch(): Promise<void> {
+    if (this.isOffline() || this.searchState() === 'loading') {
+      return;
+    }
+
     if (this.searchForm.invalid) {
       this.searchForm.markAllAsTouched();
       return;
@@ -89,9 +97,13 @@ export class HomeComponent implements OnInit {
       const rides = await this.fetchSearchResults(user);
       this.searchResults.set(rides);
       this.searchState.set(rides.length > 0 ? 'results' : 'empty');
-    } catch {
+    } catch (error: unknown) {
       this.searchResults.set([]);
-      this.searchError.set('Não foi possível buscar caronas. Tente novamente.');
+      this.searchError.set(
+        this.isNetworkFailure(error)
+          ? 'Não foi possível buscar caronas por falta de conexão com a internet.'
+          : 'Não foi possível buscar caronas. Tente novamente.',
+      );
       this.searchState.set('error');
     }
   }
@@ -123,7 +135,7 @@ export class HomeComponent implements OnInit {
   }
 
   async requestRide(ride: Ride): Promise<void> {
-    if (this.requestingRideId()) {
+    if (this.isOffline() || this.requestingRideId()) {
       return;
     }
 
@@ -141,8 +153,9 @@ export class HomeComponent implements OnInit {
         return;
       }
 
-      const message =
-        error instanceof Error && error.message
+      const message = this.isNetworkFailure(error)
+        ? 'Não foi possível concluir a operação por falta de conexão com a internet.'
+        : error instanceof Error && error.message
           ? error.message
           : 'Não foi possível solicitar a carona. Tente novamente.';
       this.requestError.set({ rideId: ride.id, message });
@@ -153,6 +166,21 @@ export class HomeComponent implements OnInit {
     } finally {
       this.requestingRideId.set(null);
     }
+  }
+
+  private isNetworkFailure(error: unknown): boolean {
+    if (this.isOffline()) {
+      return true;
+    }
+    if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+      return true;
+    }
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'status' in error &&
+      (error as { status: unknown }).status === 0
+    );
   }
 
   private async loadPassengerRequestsSafely(): Promise<void> {

@@ -12,7 +12,9 @@ import {
   RideVehicle,
 } from '../models/ride.model';
 import { AuthService } from './auth.service';
+import { NetworkStatusService } from './network-status.service';
 import { NotificationService } from './notification.service';
+import { OfflineCacheService } from './offline-cache.service';
 import { VehicleService } from './vehicle.service';
 
 export interface CreateRideInput {
@@ -53,7 +55,9 @@ const WOMEN_ONLY_RESTRICTED_MESSAGE =
 export class RideService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly notificationService = inject(NotificationService);
+  private readonly offlineCache = inject(OfflineCacheService);
   private readonly vehicleService = inject(VehicleService);
   private readonly restUrl = `${environment.supabaseUrl}/rest/v1`;
 
@@ -84,10 +88,31 @@ export class RideService {
       return [];
     }
 
-    const rides = await this.getRides();
-    const driverRides = rides.filter((ride) => ride.driver_id === user.id);
-    this.myRidesSignal.set(driverRides);
-    return driverRides;
+    if (this.networkStatus.isOffline()) {
+      const cached = this.offlineCache.getMyRides(user.id);
+      if (cached !== null) {
+        this.myRidesSignal.set(cached);
+        return cached;
+      }
+      return this.myRidesSignal();
+    }
+
+    try {
+      const rides = await this.getRides();
+      const driverRides = rides.filter((ride) => ride.driver_id === user.id);
+      this.myRidesSignal.set(driverRides);
+      this.offlineCache.saveMyRides(user.id, driverRides);
+      return driverRides;
+    } catch (error: unknown) {
+      if (isNetworkError(error)) {
+        const cached = this.offlineCache.getMyRides(user.id);
+        if (cached !== null) {
+          this.myRidesSignal.set(cached);
+          return cached;
+        }
+      }
+      throw error;
+    }
   }
 
   async createRide(input: CreateRideInput): Promise<Ride> {
@@ -223,6 +248,10 @@ export class RideService {
     this.myRidesSignal.update((rides) =>
       rides.map((ride) => (ride.id === rideId ? { ...ride, ...updated, status } : ride)),
     );
+    const user = this.authService.currentUser();
+    if (user) {
+      this.offlineCache.saveMyRides(user.id, this.myRidesSignal());
+    }
   }
 
   private async getAcceptedPassengerIds(rideId: string): Promise<string[]> {
@@ -242,6 +271,12 @@ export class RideService {
   }
 
   async getRideById(id: string): Promise<Ride | null> {
+    const user = this.authService.currentUser();
+
+    if (this.networkStatus.isOffline()) {
+      return user ? this.getCachedRideById(user.id, id) : null;
+    }
+
     try {
       const rows = await firstValueFrom(
         this.http.get<Ride[]>(`${this.restUrl}/rides`, {
@@ -267,7 +302,11 @@ export class RideService {
         }),
       );
 
-      return hydrateRides([ride], users, vehicles, reviews)[0];
+      const hydrated = hydrateRides([ride], users, vehicles, reviews)[0];
+      if (hydrated && user) {
+        this.offlineCache.saveRideDetail(user.id, hydrated);
+      }
+      return hydrated;
     } catch (error: unknown) {
       if (error instanceof HttpErrorResponse) {
         if (error.status === 404) {
@@ -276,9 +315,23 @@ export class RideService {
         if (error.status === 401) {
           throw new SessionExpiredError({ cause: error });
         }
+        if (error.status === 0 && user) {
+          const cached = this.getCachedRideById(user.id, id);
+          if (cached) {
+            return cached;
+          }
+        }
       }
       throw error;
     }
+  }
+
+  private getCachedRideById(userId: string, rideId: string): Ride | null {
+    return (
+      this.offlineCache.getRideDetail(userId, rideId) ??
+      this.offlineCache.getMyRides(userId)?.find((ride) => ride.id === rideId) ??
+      null
+    );
   }
 
   async getRides(): Promise<Ride[]> {
@@ -353,6 +406,10 @@ function getLocalTime(value: Date): string {
   const hours = String(value.getHours()).padStart(2, '0');
   const minutes = String(value.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+function isNetworkError(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 0;
 }
 
 function mapRideHttpError(error: unknown, fallbackMessage: string): Error {
