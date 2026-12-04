@@ -21,7 +21,7 @@ O PassAí é uma plataforma de caronas colaborativas desenvolvida para conectar 
 
 ## Em produção
 
-A partir da entrega 3.
+- **APlicação Web (PWA):** [Passaí](https://passai-tlcz.onrender.com/)
 
 ## Instruções de Execução
 
@@ -70,11 +70,27 @@ A partir da entrega 3.
 | :---: | :---: |
 | ![Busca de Caronas (Home) - Desktop](docs/screenshots/home-desktop.png) | ![Busca de Caronas (Home) - Mobile](docs/screenshots/home-mobile.png) |
 
-### Perfil e Rotas Salvas
+### Oferecer Caronas
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Oferecer Caronas - Desktop](docs/screenshots/new-ride-desktop.png) | ![Oferecer Caronas - Mobile](docs/screenshots/new-ride-mobile.png) |
+
+### Caronas
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Caronas - Desktop](docs/screenshots/rides-desktop.png) | ![Caronas - Mobile](docs/screenshots/rides-mobile.png) |
+
+### Perfil
 | Desktop | Mobile |
 | :---: | :---: |
 | ![Perfil - Desktop](docs/screenshots/profile-desktop.png) | ![Perfil - Mobile](docs/screenshots/profile-mobile.png) |
 
+### Rotas Salvas
 | Desktop | Mobile |
 | :---: | :---: |
 | ![Rotas Salvas - Desktop](docs/screenshots/saved-routes-desktop.png) | ![Rotas Salvas - Mobile](docs/screenshots/saved-routes-mobile.png) |
+
+### Cadastrar Veículo
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Cadastrar Veículo - Desktop](docs/screenshots/vehicles-desktop.png) | ![Cadastrar Veículo - Mobile](docs/screenshots/vehicles-mobile.png) |
