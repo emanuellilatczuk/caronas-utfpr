@@ -1,0 +1,22 @@
+<Parecer de Conformidade — Tarefa 2>
+**Veredito:** APONTAMENTOS
+
+## Critérios verificados
+| Critério (da spec) | Situação | Onde |
+| --- | --- | --- |
+| CA1 — Normalização de placa e criação na coleção `vehicles` com `user_id` | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L74-L93), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L142-L188) |
+| CA2 — Listagem de veículos do usuário autenticado (`user_id`) | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L44-L69), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L93-L132) |
+| CA3 — Atualização de veículo sem caronas ativas com placa normalizada | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L99-L119), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L238-L291) |
+| CA4 — Remoção permanente de veículo sem caronas ativas | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L124-L130), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L351-L374) |
+| CA5 — Validação de formato de placa inválido | fora desta tarefa (coberto na Tarefa 1 / UI) | — |
+| CA6 — Bloqueio de placa duplicada (`"Esta placa já está cadastrada"`) | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L140-L154), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L190-L207) |
+| CA7 — Campos obrigatórios e faixa de vagas 1 a 6 | fora desta tarefa (coberto na Tarefa 1 / UI) | — |
+| CA8 — Bloqueio por caronas `open`/`in_progress` e liberação com `completed`/`cancelled` | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L156-L164), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L317-L390) |
+| CA9 — Propagação de erro HTTP em falhas de API | não atendido (teste não executou) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L74-L130), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L209-L234) |
+| CA10 — Descarte de formulário ao sair e redirecionamento por sessão expirada | fora desta tarefa | — |
+
+## Apontamentos
+1. **Execução da suíte de testes não concluída no ambiente de revisão** — `apps/web/src/app/core/services/vehicle.service.spec.ts`
+   Critério violado: Regra de verificação — teste que não roda não conta como critério atendido (CA1, CA2, CA3, CA4, CA6, CA8, CA9).
+   Evidência: A inspeção estática do diff em `vehicle.service.ts` e `vehicle.service.spec.ts` está alinhada com os critérios da `spec.md` e o glossário do `docs/architecture.md` (incluindo `// TODO` para migração Supabase na linha 26, mensagens exatas e ausência de escopo inflado). Contudo, ao executar `CI=true npm run test -w apps/web -- --watch=false --include="**/vehicle.service.spec.ts"`, o bundle compilou, mas o Vitest falhou antes de rodar os casos de teste com `Error: [vitest-pool]: Failed to start forks worker for test files .../vehicle.service.spec.ts` (`Timeout waiting for worker to respond`). A tentativa seguinte com `BypassSandbox: true` expirou aguardando permissão do usuário após 60s. Assim, nenhum teste foi observado passando nesta sessão.
+</Parecer de Conformidade — Tarefa 2>

@@ -4,35 +4,77 @@ O PassAí é uma plataforma de caronas colaborativas desenvolvida para conectar 
 
 ## Autores
 
-- Emanuelli Latczuk - emanuellilatczuk 
-- Leonardo Correa Padilha - leonardocpadilha 
+- Emanuelli Fiuza Latczuk - [emanuellilatczuk](https://github.com/emanuellilatczuk)
+- Leonardo Correa Padilha - [leonardocpadilha](https://github.com/leonardocpadilha)
 
 ## Documentação Técnica
 
 - [PRD](docs/prd.md) · [Architecture/SSD](docs/architecture.md) · [Checklist](docs/checklist.md)
-- **Protótipo (Stitch/Figma):** [link público]
-
-## Modelagem de Dados (Diagrama ER)
-
-```mermaid
-erDiagram
-```
+- **Protótipo (Stitch):** [Link do Protótipo no Stitch](https://stitch.google.com/preview/7057279136565611126?node-id=069440b5e4e9464a9fedad673abb25bf)
 
 ## Stack
 
-- **Frontend:** Angular [versão]
-- **Framework CSS:** [Tailwind, PrimeNG, …]
-- **Dados:** json-server (MVP/E2) → [Supabase, PocketBase, …] (E3)
-- **Bibliotecas:** [lista]
+- **Frontend:** Angular
+- **Framework CSS:** Tailwind CSS
+- **Testes:** Vitest
+- **Dados:** json-server (MVP/E2) → Supabase
 
 ## Em produção
 
-- **Aplicação:** [URL no Vercel/Render]
+A partir da entrega 3.
 
 ## Instruções de Execução
 
-[Passos para configurar e rodar localmente — gerado/refinado no `/utf-setup`.]
+### Pré-requisitos
+
+- Node.js e npm instalados na máquina.
+
+### Passo a passo (executar na raiz do repositório)
+
+1. **Clonar o repositório e acessar a branch `develop`:**
+
+       git clone <url-do-repositorio>
+       cd caronas-utfpr
+       git switch develop
+
+2. **Instalar as dependências:**
+
+       npm install
+
+3. **Iniciar a aplicação Angular:**
+
+       npm start
+
+   Acesse `http://localhost:4200` no navegador.
+
+4. **Executar a suíte de testes e o linter (em outro terminal):**
+
+       npm test
+       npm run lint
+
+   *(No Vitest, pressione `q` para encerrar o modo de observação após a execução dos testes.)*
 
 ## Telas da Aplicação
 
-[Imagens de algumas telas.]
+### Autenticação (Login e Cadastro)
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Tela de Login - Desktop](docs/screenshots/login-desktop.png) | ![Tela de Login - Mobile](docs/screenshots/login-mobile.png) |
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Tela de Cadastro - Desktop](docs/screenshots/register-desktop.png) | ![Tela de Cadastro - Mobile](docs/screenshots/register-mobile.png) |
+
+### Busca de Caronas (Home)
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Busca de Caronas (Home) - Desktop](docs/screenshots/home-desktop.png) | ![Busca de Caronas (Home) - Mobile](docs/screenshots/home-mobile.png) |
+
+### Perfil e Rotas Salvas
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Perfil - Desktop](docs/screenshots/profile-desktop.png) | ![Perfil - Mobile](docs/screenshots/profile-mobile.png) |
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Rotas Salvas - Desktop](docs/screenshots/saved-routes-desktop.png) | ![Rotas Salvas - Mobile](docs/screenshots/saved-routes-mobile.png) |

@@ -1,0 +1,22 @@
+<Parecer de Conformidade — Tarefa 2>
+**Veredito:** APONTAMENTOS
+
+## Critérios verificados
+| Critério (da spec) | Situação | Onde |
+| --- | --- | --- |
+| CA1 — Cadastro com placa normalizada em `vehicles` e habilitação do perfil | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L74-L94), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L134-L180) |
+| CA2 — Listagem de veículos do usuário autenticado por `user_id` | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L44-L69), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L82-L130) |
+| CA3 — Edição de veículo sem caronas ativas com placa normalizada | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L99-L119), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L230-L283) |
+| CA4 — Remoção permanente de veículo sem caronas ativas | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L124-L130), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L343-L366) |
+| CA5 — Validação de formato de placa inválido | fora desta tarefa (coberto na Tarefa 1 / UI) | — |
+| CA6 — Bloqueio de placa duplicada (`"Esta placa já está cadastrada"`) | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L140-L154), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L182-L199) |
+| CA7 — Campos obrigatórios e faixa de vagas 1 a 6 | fora desta tarefa (coberto na Tarefa 1 / UI) | — |
+| CA8 — Bloqueio por caronas `open`/`in_progress` e liberação com `completed`/`cancelled` | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L156-L166), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L309-L382) |
+| CA9 — Propagação de erro HTTP em falhas de API | não atendido (teste não concluiu) | [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts#L74-L130), [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts#L201-L226) |
+| CA10 — Descarte ao sair e redirecionamento por sessão expirada | fora desta tarefa | — |
+
+## Apontamentos
+1. **Execução da suíte de testes não concluiu no ambiente desta revisão** — [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts)
+   Critério violado: Regra de verificação — teste que não roda não conta como critério atendido (CA1, CA2, CA3, CA4, CA6, CA8, CA9).
+   Evidência: Na análise estática do diff (`git diff ac2bf3b93dc4e5f2a313c1054f0c06f99758f362`), [vehicle.service.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.ts) e [vehicle.service.spec.ts](file:///home/leonardocp/ProjetosTSI/caronas-utfpr/apps/web/src/app/core/services/vehicle.service.spec.ts) estão conformes à `spec.md` e ao glossário do `docs/architecture.md` (incluindo `// TODO` de migração Supabase na linha 25, mensagens literais e ausência de escopo inflado; os ajustes da rodada 1 encapsularam `_vehicles`, tiparam `requireCurrentUser(): User` e adicionaram asserção dedicada a `activeRideVehicleIds`). Contudo, ao executar `CI=true npm run test -w apps/web -- --watch=false --include="**/vehicle.service.spec.ts"`, o build do Angular concluiu (`Application bundle generation complete. [319.948 seconds]`), mas a execução do Vitest ficou sem progresso por mais de 2m17s após o bundle e precisou ser cancelada, não sendo possível observar os testes passando nesta sessão.
+</Parecer de Conformidade — Tarefa 2>

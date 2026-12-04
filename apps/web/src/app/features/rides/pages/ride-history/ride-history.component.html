@@ -1,0 +1,72 @@
+<div class="min-h-screen bg-fundo px-4 py-6 pb-24 sm:px-6">
+  <main class="mx-auto max-w-2xl space-y-6">
+    <header class="flex items-center gap-3.5">
+      <a
+        routerLink="/rides"
+        aria-label="Voltar para caronas"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-texto shadow-sm transition-colors hover:bg-primaria hover:text-texto-inverso focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+        >
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+      </a>
+
+      <h1 class="font-display text-xl font-bold tracking-tight text-texto sm:text-2xl">
+        Histórico de Caronas
+      </h1>
+    </header>
+
+    @if (loading()) {
+      <p class="py-8 text-center font-body text-sm text-texto-suave">Carregando histórico...</p>
+    } @else if (loadError()) {
+      <div role="alert" class="rounded-2xl bg-superficie p-5 text-center shadow-sm">
+        <p class="font-body text-sm font-medium text-perigo">{{ loadError() }}</p>
+      </div>
+    } @else if (history().length === 0) {
+      <section
+        data-testid="empty-history"
+        class="rounded-3xl bg-superficie p-8 text-center shadow-sm"
+      >
+        <p class="font-body text-sm font-medium text-texto-suave">
+          Nenhuma carona concluída ou cancelada no histórico.
+        </p>
+      </section>
+    } @else {
+      <section class="space-y-3" aria-label="Caronas concluídas e canceladas">
+        @for (ride of history(); track ride.id) {
+          <article
+            data-testid="history-ride-card"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-superficie p-4 shadow-sm"
+          >
+            <div>
+              <p class="font-display text-sm font-bold text-texto">
+                {{ ride.origin }} → {{ ride.destination }}
+              </p>
+              <p class="mt-0.5 font-caption text-xs text-texto-suave">
+                {{ ride.departure_time | date: 'dd/MM/yyyy HH:mm' }}
+              </p>
+            </div>
+
+            <span
+              [class]="
+                ride.status === 'completed'
+                  ? 'rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-texto-suave'
+                  : 'rounded-full bg-fundo px-3 py-1 font-caption text-[11px] font-semibold text-perigo'
+              "
+            >
+              {{ ride.status === 'completed' ? 'Concluída' : 'Cancelada' }}
+            </span>
+          </article>
+        }
+      </section>
+    }
+  </main>
+</div>
