@@ -3,6 +3,10 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { CreateVehicleDto, VehicleWithLock } from '../../../../core/models/vehicle.model';
 import {
+  NetworkStatusService,
+  OFFLINE_ACTION_ERROR_MESSAGE,
+} from '../../../../core/services/network-status.service';
+import {
   ACTIVE_RIDES_LOCK_MESSAGE,
   DUPLICATE_PLATE_MESSAGE,
   VehicleService,
@@ -12,15 +16,19 @@ import {
   plateValidator,
   seatsValidator,
 } from '../../../../core/validators/vehicle.validators';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 
 @Component({
   selector: 'app-vehicles',
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, OfflineNoticeComponent],
   templateUrl: './vehicles.component.html',
 })
 export class VehiclesComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly vehicleService = inject(VehicleService);
+
+  readonly isOffline = this.networkStatus.isOffline;
 
   readonly vehicles = this.vehicleService.vehicles;
   readonly loading = signal(true);
@@ -55,7 +63,11 @@ export class VehiclesComponent implements OnInit {
   }
 
   async onSubmit(): Promise<void> {
-    if (this.form.invalid || this.submitting()) {
+    if (this.isOffline() || this.submitting()) {
+      return;
+    }
+
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -82,6 +94,11 @@ export class VehiclesComponent implements OnInit {
       }
       this.form.reset();
     } catch (error) {
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.formError.set(OFFLINE_ACTION_ERROR_MESSAGE);
+        return;
+      }
+
       const message =
         error instanceof Error &&
         (error.message === DUPLICATE_PLATE_MESSAGE || error.message === ACTIVE_RIDES_LOCK_MESSAGE)
@@ -94,7 +111,7 @@ export class VehiclesComponent implements OnInit {
   }
 
   startEdit(vehicle: VehicleWithLock): void {
-    if (vehicle.hasActiveRides) {
+    if (vehicle.hasActiveRides || this.isOffline()) {
       return;
     }
 
@@ -117,7 +134,7 @@ export class VehiclesComponent implements OnInit {
   }
 
   requestDelete(vehicle: VehicleWithLock): void {
-    if (vehicle.hasActiveRides) {
+    if (vehicle.hasActiveRides || this.isOffline()) {
       return;
     }
 
@@ -136,7 +153,7 @@ export class VehiclesComponent implements OnInit {
 
   async confirmDelete(): Promise<void> {
     const vehicle = this.vehiclePendingDeletion();
-    if (!vehicle || this.deleting()) {
+    if (!vehicle || this.deleting() || this.isOffline()) {
       return;
     }
 
@@ -150,6 +167,11 @@ export class VehiclesComponent implements OnInit {
       }
       this.vehiclePendingDeletion.set(null);
     } catch (error) {
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.deleteError.set(OFFLINE_ACTION_ERROR_MESSAGE);
+        return;
+      }
+
       const message =
         error instanceof Error && error.message === ACTIVE_RIDES_LOCK_MESSAGE
           ? error.message

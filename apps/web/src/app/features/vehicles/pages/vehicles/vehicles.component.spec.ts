@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { appConfig } from '../../../../app.config';
 import { VehicleWithLock } from '../../../../core/models/vehicle.model';
 import { AuthService } from '../../../../core/services/auth.service';
+import { OFFLINE_ACTION_ERROR_MESSAGE } from '../../../../core/services/network-status.service';
 import { ACTIVE_RIDES_LOCK_MESSAGE, VehicleService } from '../../../../core/services/vehicle.service';
 import { normalizePlate } from '../../../../core/validators/vehicle.validators';
 import { VehiclesComponent } from './vehicles.component';
@@ -777,5 +778,111 @@ describe('VehiclesComponent', () => {
       '[data-testid="delete-error"]',
     ) as HTMLElement;
     expect(deleteError?.textContent).toContain(ACTIVE_RIDES_LOCK_MESSAGE);
+  });
+
+  it('desabilita cadastrar, editar e excluir com aviso visível offline, bloqueia envio por Enter e reabilita ao reconectar (CA2, CA3)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Chevrolet Onix');
+    setInputValue('#color', 'Preto');
+    setInputValue('#plate', 'ABC1D23');
+    setInputValue('#seats', '4');
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      '[data-testid="vehicle-submit"]',
+    ) as HTMLButtonElement;
+    const editBtn = fixture.nativeElement.querySelector(
+      '[data-testid="edit-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    const deleteBtn = fixture.nativeElement.querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+
+    expect(submitBtn.disabled).toBe(false);
+    expect(editBtn.disabled).toBe(false);
+    expect(deleteBtn.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+
+    window.dispatchEvent(new Event('offline'));
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(editBtn.disabled).toBe(true);
+    expect(deleteBtn.disabled).toBe(true);
+    const notices = fixture.nativeElement.querySelectorAll(
+      '[data-testid="offline-notice"]',
+    ) as NodeListOf<HTMLElement>;
+    expect(notices.length).toBeGreaterThanOrEqual(1);
+    expect(notices[0].textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+    await fixture.componentInstance.onSubmit();
+    fixture.componentInstance.startEdit(mockVehicles[0]);
+    fixture.componentInstance.requestDelete(mockVehicles[0]);
+    expect(createVehicleMock).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.isEditing()).toBe(false);
+    expect(fixture.componentInstance.vehiclePendingDeletion()).toBeNull();
+
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+
+    expect(submitBtn.disabled).toBe(false);
+    expect(editBtn.disabled).toBe(false);
+    expect(deleteBtn.disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+  });
+
+  it('encerra loading, preserva os campos preenchidos e exibe erro de conexão em falha de rede ao cadastrar ou excluir veículo (CA5)', async () => {
+    vehiclesSignal.set([mockVehicles[0]]);
+
+    fixture = TestBed.createComponent(VehiclesComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    setInputValue('#brand_model', 'Renault Sandero');
+    setInputValue('#color', 'Cinza');
+    setInputValue('#plate', 'DEF5678');
+    setInputValue('#seats', '5');
+    fixture.detectChanges();
+
+    createVehicleMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.submitting()).toBe(false);
+    const formError = fixture.nativeElement.querySelector(
+      '[data-testid="form-error"]',
+    ) as HTMLElement;
+    expect(formError?.textContent).toContain(OFFLINE_ACTION_ERROR_MESSAGE);
+    expect((fixture.nativeElement.querySelector('#brand_model') as HTMLInputElement).value).toBe(
+      'Renault Sandero',
+    );
+    expect((fixture.nativeElement.querySelector('#color') as HTMLInputElement).value).toBe('Cinza');
+    expect((fixture.nativeElement.querySelector('#plate') as HTMLInputElement).value).toBe(
+      'DEF5678',
+    );
+    expect((fixture.nativeElement.querySelector('#seats') as HTMLInputElement).value).toBe('5');
+
+    const deleteBtn = fixture.nativeElement.querySelector(
+      '[data-testid="delete-vehicle-btn"]',
+    ) as HTMLButtonElement;
+    deleteBtn.click();
+    fixture.detectChanges();
+
+    deleteVehicleMock.mockRejectedValueOnce({ status: 0 });
+    await fixture.componentInstance.confirmDelete();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.deleting()).toBe(false);
+    const deleteError = fixture.nativeElement.querySelector(
+      '[data-testid="delete-error"]',
+    ) as HTMLElement;
+    expect(deleteError?.textContent).toContain(OFFLINE_ACTION_ERROR_MESSAGE);
   });
 });

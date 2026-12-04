@@ -18,9 +18,14 @@ import {
   Validators,
 } from '@angular/forms';
 import { AuthService } from '../../../../core/services/auth.service';
+import {
+  NetworkStatusService,
+  OFFLINE_ACTION_ERROR_MESSAGE,
+} from '../../../../core/services/network-status.service';
 import { SavedRouteService } from '../../../../core/services/saved-route.service';
 import { SavedRoute } from '../../../../core/models/saved-route.model';
 import { Ride } from '../../../../core/models/ride.model';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 import { CepSearchInputComponent } from '../../components/cep-search-input/cep-search-input.component';
 import { DaysSelectorComponent } from '../../components/days-selector/days-selector.component';
 import { MatchSuggestionsComponent } from '../../components/match-suggestions/match-suggestions.component';
@@ -54,6 +59,7 @@ const WEEKDAY_LABELS: Record<string, string> = {
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    OfflineNoticeComponent,
     CepSearchInputComponent,
     DaysSelectorComponent,
     MatchSuggestionsComponent,
@@ -63,8 +69,11 @@ const WEEKDAY_LABELS: Record<string, string> = {
 export class SavedRoutesComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly savedRouteService = inject(SavedRouteService);
   private readonly router = inject(Router);
+
+  readonly isOffline = this.networkStatus.isOffline;
 
   readonly id = input<string>();
   readonly origin = input<string>();
@@ -168,6 +177,10 @@ export class SavedRoutesComponent implements OnInit {
   }
 
   async onSubmit(): Promise<void> {
+    if (this.isOffline() || this.saving()) {
+      return;
+    }
+
     this.syncDaysToForm();
     if (this.savedRouteForm.invalid || this.loadingRoute()) {
       this.savedRouteForm.markAllAsTouched();
@@ -199,8 +212,12 @@ export class SavedRoutesComponent implements OnInit {
       if (routeId) {
         await this.router.navigate(['/profile/saved-routes']);
       }
-    } catch {
-      this.submitError.set('Não foi possível salvar a rota. Tente novamente.');
+    } catch (error) {
+      this.submitError.set(
+        this.networkStatus.isNetworkFailure(error)
+          ? OFFLINE_ACTION_ERROR_MESSAGE
+          : 'Não foi possível salvar a rota. Tente novamente.',
+      );
     } finally {
       this.saving.set(false);
     }
@@ -212,7 +229,19 @@ export class SavedRoutesComponent implements OnInit {
       .join(', ');
   }
 
+  editRoute(route: SavedRoute): void {
+    if (this.isOffline()) {
+      return;
+    }
+
+    void this.router.navigate(['/profile/saved-routes', route.id, 'edit']);
+  }
+
   async deleteRoute(route: SavedRoute): Promise<void> {
+    if (this.isOffline()) {
+      return;
+    }
+
     const confirmed = window.confirm(`Deseja excluir a rota "${route.name}"?`);
     if (!confirmed) {
       return;
@@ -225,8 +254,12 @@ export class SavedRoutesComponent implements OnInit {
       if (this.activeTab() === 'matches') {
         await this.refreshMatchingRides();
       }
-    } catch {
-      this.deleteError.set('Não foi possível excluir a rota. Tente novamente.');
+    } catch (error) {
+      this.deleteError.set(
+        this.networkStatus.isNetworkFailure(error)
+          ? OFFLINE_ACTION_ERROR_MESSAGE
+          : 'Não foi possível excluir a rota. Tente novamente.',
+      );
     }
   }
 

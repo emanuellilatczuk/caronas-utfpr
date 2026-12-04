@@ -222,7 +222,7 @@
           <button
             type="submit"
             data-testid="vehicle-submit"
-            [disabled]="form.invalid || submitting()"
+            [disabled]="form.invalid || submitting() || isOffline()"
             class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primaria px-4 py-3.5 font-button-primary text-sm font-semibold text-texto-inverso shadow-md shadow-primaria/25 transition-all hover:bg-primaria-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             @if (submitting()) {
@@ -246,6 +246,7 @@
             </button>
           }
         </div>
+        <app-offline-notice />
       </form>
     </section>
 
@@ -360,7 +361,7 @@
                   <button
                     type="button"
                     data-testid="edit-vehicle-btn"
-                    [disabled]="vehicle.hasActiveRides"
+                    [disabled]="vehicle.hasActiveRides || isOffline()"
                     (click)="startEdit(vehicle)"
                     class="cursor-pointer rounded-xl border border-primaria px-4 py-2 font-button-primary text-[12px] font-semibold text-primaria transition-colors hover:bg-primaria/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primaria disabled:cursor-not-allowed disabled:border-desabilitado disabled:text-desabilitado disabled:hover:bg-transparent"
                   >
@@ -369,7 +370,7 @@
                   <button
                     type="button"
                     data-testid="delete-vehicle-btn"
-                    [disabled]="vehicle.hasActiveRides"
+                    [disabled]="vehicle.hasActiveRides || isOffline()"
                     (click)="requestDelete(vehicle)"
                     class="cursor-pointer rounded-xl px-4 py-2 font-button-primary text-[12px] font-semibold text-perigo transition-colors hover:bg-perigo/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-perigo disabled:cursor-not-allowed disabled:text-desabilitado disabled:hover:bg-transparent"
                   >
@@ -379,6 +380,7 @@
               </article>
             }
           </div>
+          <app-offline-notice />
         }
       }
     </section>
@@ -429,7 +431,7 @@
           <button
             type="button"
             data-testid="confirm-delete-btn"
-            [disabled]="deleting()"
+            [disabled]="deleting() || isOffline()"
             (click)="confirmDelete()"
             class="cursor-pointer rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-[12px] font-semibold text-texto-inverso shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-perigo disabled:cursor-not-allowed disabled:bg-desabilitado disabled:shadow-none"
           >
@@ -440,6 +442,7 @@
             }
           </button>
         </div>
+        <app-offline-notice />
       </div>
     </div>
   }
