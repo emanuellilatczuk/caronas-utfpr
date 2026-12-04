@@ -423,6 +423,7 @@ erDiagram
 | 2026-12-01 | 1.2.0 | Entrega 3, troca do json-server pelo Supabase: dados pela REST do Supabase com o `HttpClient` e SDK só para login (§2, §2.1); `supabase/schema.sql` na estrutura (§3); `users` espelha `auth.users`; `phone` sai de `users`; PIN movido para `ride_request_pins`; coluna dona marcada no ER (§5.2); regras por linha em português (§5.4). |
 | 2026-12-03 | 1.2.1 | Consolidação das rotas `/rides/:id` (com `rideDetailResolver`) e `/not-found` / `**` na seção §6 após implementação da US09 (#32). |
 | 2026-12-03 | 1.2.2 | Atualização da seção §6 após implementação da US05 (#4): fluxo de solicitação em `/home` e `/rides/:id` via `RideRequestService`, e embarque/validação de PIN consolidados em `/rides` (sem rota `/rides/:id/boarding`). |
+| 2026-12-03 | 1.2.3 | Registro da US10 (#36): detecção reativa de rede (`NetworkStatusService`), banner global (`OfflineBannerComponent`), aviso contextual (`OfflineNoticeComponent`), cache local escopado por `userId` (`OfflineCacheService`) e `dataGroups` `freshness` no `ngsw-config.json` (sem alterações em rotas ou entidades do banco). |
 
 ---
 

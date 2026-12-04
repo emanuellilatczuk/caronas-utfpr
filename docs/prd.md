@@ -239,7 +239,7 @@
 
 ---
 
-### US10 — Aviso de Modo Offline e Indisponibilidade de Ações sem Rede · `Must Have` · `M` · Status: `Ready`
+### US10 — Aviso de Modo Offline e Indisponibilidade de Ações sem Rede · `Must Have` · `M` · Status: `Done`
 
 **Como** Usuário autenticado,
 **eu quero** visualizar um aviso claro quando meu dispositivo perder a conexão com a internet e ter as ações que dependem do servidor temporariamente desabilitadas com uma explicação,
@@ -247,9 +247,9 @@
 
 **Critérios de aceite:**
 
-- [ ] **Dado** que estou usando a aplicação e o dispositivo fica sem conexão com a internet, **quando** o sistema detecta a perda de rede, **então** um banner fixo no topo exibe o aviso "Você está offline" enquanto o conteúdo já carregado em tela ou cache permanece visível.
-- [ ] **Dado** que o dispositivo está em modo offline, **quando** visualizo telas com ações que dependem de comunicação com o servidor (como publicar carona, solicitar reserva, gerenciar pedidos, validar PIN, iniciar ou finalizar viagem, salvar rotas ou cadastrar veículos), **então** os respectivos botões de ação ficam temporariamente desabilitados acompanhados de uma explicação de indisponibilidade sem internet.
-- [ ] **Dado** que o aviso de modo offline está ativo, **quando** a conexão com a internet é restabelecida, **então** o banner é removido automaticamente e os botões de ação voltam ao estado normal de operação.
+- [x] **Dado** que estou usando a aplicação e o dispositivo fica sem conexão com a internet, **quando** o sistema detecta a perda de rede, **então** um banner fixo no topo exibe o aviso "Você está offline" enquanto o conteúdo já carregado em tela ou cache permanece visível.
+- [x] **Dado** que o dispositivo está em modo offline, **quando** visualizo telas com ações que dependem de comunicação com o servidor (como publicar carona, solicitar reserva, gerenciar pedidos, validar PIN, iniciar ou finalizar viagem, salvar rotas ou cadastrar veículos), **então** os respectivos botões de ação ficam temporariamente desabilitados acompanhados de uma explicação de indisponibilidade sem internet.
+- [x] **Dado** que o aviso de modo offline está ativo, **quando** a conexão com a internet é restabelecida, **então** o banner é removido automaticamente e os botões de ação voltam ao estado normal de operação.
 
 **Regras relacionadas:** RNF04
 
