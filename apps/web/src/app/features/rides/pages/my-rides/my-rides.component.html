@@ -104,6 +104,8 @@
           </div>
         } @else {
           <div class="space-y-6">
+            <app-offline-notice />
+
             @if (passengerActionError() && !requestPendingCancel()) {
               <div
                 role="alert"
@@ -193,7 +195,7 @@
                       <button
                         type="button"
                         data-testid="cancel-pending-request-btn"
-                        [disabled]="cancellingRequestId() === request.id"
+                        [disabled]="cancellingRequestId() === request.id || isOffline()"
                         (click)="cancelPendingRequest(request)"
                         class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
                       >
@@ -209,7 +211,7 @@
                       <button
                         type="button"
                         data-testid="cancel-accepted-request-btn"
-                        [disabled]="cancellingRequestId() === request.id"
+                        [disabled]="cancellingRequestId() === request.id || isOffline()"
                         (click)="requestPassengerCancel(request)"
                         class="w-full rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
                       >
@@ -366,6 +368,8 @@
           </div>
         } @else {
           <div class="space-y-6">
+            <app-offline-notice />
+
             @if (cancelError() && !ridePendingCancel()) {
               <div
                 role="alert"
@@ -438,7 +442,7 @@
                       <button
                         type="button"
                         data-testid="complete-ride-btn"
-                        [disabled]="processingRideAction()?.id === ride.id"
+                        [disabled]="processingRideAction()?.id === ride.id || isOffline()"
                         (click)="completeRide(ride)"
                         class="w-full rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
                       >
@@ -561,7 +565,9 @@
                                 <button
                                   type="button"
                                   data-testid="accept-request-btn"
-                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  [disabled]="
+                                    processingDriverRequest()?.id === request.id || isOffline()
+                                  "
                                   (click)="acceptRequest(request, ride)"
                                   class="rounded-xl bg-primaria px-3.5 py-2 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
                                 >
@@ -578,7 +584,9 @@
                                 <button
                                   type="button"
                                   data-testid="reject-request-btn"
-                                  [disabled]="processingDriverRequest()?.id === request.id"
+                                  [disabled]="
+                                    processingDriverRequest()?.id === request.id || isOffline()
+                                  "
                                   (click)="rejectRequest(request, ride)"
                                   class="rounded-xl border border-perigo/30 bg-perigo/5 px-3.5 py-2 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
                                 >
@@ -649,7 +657,8 @@
                                       [attr.data-testid]="'validate-pin-btn-' + request.id"
                                       [disabled]="
                                         validatingPinRequestId() === request.id ||
-                                        !isPinValidFormat(request.id)
+                                        !isPinValidFormat(request.id) ||
+                                        isOffline()
                                       "
                                       (click)="validatePin(request, ride)"
                                       class="rounded-xl bg-primaria px-3.5 py-2 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
@@ -684,7 +693,9 @@
                         type="button"
                         data-testid="start-ride-btn"
                         [disabled]="
-                          !hasValidatedPassenger(ride.id) || processingRideAction()?.id === ride.id
+                          !hasValidatedPassenger(ride.id) ||
+                          processingRideAction()?.id === ride.id ||
+                          isOffline()
                         "
                         (click)="startRide(ride)"
                         class="flex-1 rounded-xl bg-primaria px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-colors hover:bg-primaria-hover disabled:opacity-50"
@@ -702,8 +713,9 @@
                       <button
                         type="button"
                         data-testid="cancel-ride-btn"
+                        [disabled]="isOffline()"
                         (click)="requestCancel(ride)"
-                        class="flex-1 rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso"
+                        class="flex-1 rounded-xl border border-perigo/30 bg-perigo/5 px-4 py-2.5 font-button-primary text-xs font-semibold text-perigo transition-colors hover:bg-perigo hover:text-texto-inverso disabled:opacity-50"
                       >
                         Cancelar Carona
                       </button>
@@ -855,7 +867,7 @@
           <button
             type="button"
             data-testid="confirm-cancel-btn"
-            [disabled]="cancelling()"
+            [disabled]="cancelling() || isOffline()"
             (click)="confirmCancel()"
             class="rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
           >
@@ -866,6 +878,7 @@
             }
           </button>
         </div>
+        <app-offline-notice />
       </div>
     </div>
   }
@@ -916,7 +929,7 @@
           <button
             type="button"
             data-testid="confirm-passenger-cancel-btn"
-            [disabled]="cancellingRequestId() !== null"
+            [disabled]="cancellingRequestId() !== null || isOffline()"
             (click)="confirmPassengerCancel()"
             class="rounded-xl bg-perigo px-4 py-2.5 font-button-primary text-xs font-semibold text-texto-inverso transition-opacity disabled:opacity-50"
           >
@@ -927,6 +940,7 @@
             }
           </button>
         </div>
+        <app-offline-notice />
       </div>
     </div>
   }

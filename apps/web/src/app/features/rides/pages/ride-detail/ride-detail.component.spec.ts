@@ -97,6 +97,11 @@ describe('RideDetailComponent', () => {
             provide: NetworkStatusService,
             useValue: {
               isOffline: isOfflineSignal.asReadonly(),
+              isNetworkFailure: (error: unknown) =>
+                NetworkStatusService.prototype.isNetworkFailure.call(
+                  { isOffline: isOfflineSignal.asReadonly() },
+                  error,
+                ),
             },
           },
           {
@@ -595,6 +600,78 @@ describe('RideDetailComponent', () => {
       expect(
         compiled.querySelector('[data-testid="active-request-badge"]')?.textContent?.trim(),
       ).toBe('Reserva Confirmada');
+    });
+
+    it('desabilita Pedir Carona com aviso visível offline, bloqueia requestRide() e reabilita ao voltar online (CA2, CA3)', async () => {
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide(),
+      });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector(
+        '[data-testid="request-ride-btn"]',
+      ) as HTMLButtonElement;
+      expect(requestBtn.disabled).toBe(false);
+
+      isOfflineSignal.set(true);
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(true);
+      const notice = fixture.nativeElement.querySelector(
+        '[data-testid="offline-notice"]',
+      ) as HTMLElement | null;
+      expect(notice).not.toBeNull();
+      expect(notice?.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+      await fixture.componentInstance.requestRide();
+      expect(createRequestSpy).not.toHaveBeenCalled();
+
+      isOfflineSignal.set(false);
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+    });
+
+    it('sai de loading e exibe mensagem clara de erro de conexão se a rede cair ao solicitar reserva (CA5)', async () => {
+      let rejectRequest!: (reason?: unknown) => void;
+      createRequestSpy.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectRequest = reject;
+          }),
+      );
+
+      const fixture = TestBed.createComponent(RideDetailComponent);
+      fixture.componentRef.setInput('resolution', {
+        status: 'loaded',
+        ride: createRide(),
+      });
+      fixture.detectChanges();
+
+      const requestBtn = fixture.nativeElement.querySelector(
+        '[data-testid="request-ride-btn"]',
+      ) as HTMLButtonElement;
+      requestBtn.click();
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(true);
+      expect(requestBtn.textContent).toContain('Solicitando...');
+
+      rejectRequest(new TypeError('Failed to fetch'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(requestBtn.disabled).toBe(false);
+      expect(requestBtn.textContent).toContain('Pedir Carona');
+      const errorEl = fixture.nativeElement.querySelector(
+        '[data-testid="request-error"]',
+      ) as HTMLElement | null;
+      expect(errorEl?.textContent).toContain(
+        'Não foi possível concluir a operação por falta de conexão com a internet.',
+      );
     });
   });
 

@@ -12,9 +12,13 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { RideStatus } from '../../../../core/models/ride.model';
 import { AuthService } from '../../../../core/services/auth.service';
-import { NetworkStatusService } from '../../../../core/services/network-status.service';
+import {
+  NetworkStatusService,
+  OFFLINE_ACTION_ERROR_MESSAGE,
+} from '../../../../core/services/network-status.service';
 import { RideRequestService } from '../../../../core/services/ride-request.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 import { resolveRideDetail, RideDetailResolution } from '../../resolvers/ride-detail.resolver';
 
 const NO_SEATS_AVAILABLE_MESSAGE = 'Esta carona não possui mais vagas disponíveis';
@@ -28,7 +32,7 @@ const RIDE_STATUS_LABELS: Record<RideStatus, string> = {
 
 @Component({
   selector: 'app-ride-detail',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, OfflineNoticeComponent],
   templateUrl: './ride-detail.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -42,6 +46,7 @@ export class RideDetailComponent implements OnInit {
 
   readonly resolution = input<RideDetailResolution | null>(null);
 
+  readonly isOffline = this.networkStatus.isOffline;
   readonly retrying = signal(false);
   readonly requesting = signal(false);
   readonly requestError = signal<string | null>(null);
@@ -107,7 +112,7 @@ export class RideDetailComponent implements OnInit {
 
   async requestRide(): Promise<void> {
     const currentRide = this.ride();
-    if (!currentRide || this.requesting()) {
+    if (this.isOffline() || !currentRide || this.requesting()) {
       return;
     }
 
@@ -122,6 +127,11 @@ export class RideDetailComponent implements OnInit {
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
         await this.router.navigateByUrl('/login');
+        return;
+      }
+
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.requestError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return;
       }
 

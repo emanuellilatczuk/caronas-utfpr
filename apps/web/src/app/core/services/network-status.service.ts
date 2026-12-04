@@ -1,5 +1,8 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 
+export const OFFLINE_ACTION_ERROR_MESSAGE =
+  'Não foi possível concluir a operação por falta de conexão com a internet.';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -28,4 +31,33 @@ export class NetworkStatusService {
       window.removeEventListener('offline', handleOffline);
     });
   }
+
+  isNetworkFailure(error: unknown): boolean {
+    if (this.isOffline()) {
+      return true;
+    }
+
+    if (hasNetworkErrorShape(error)) {
+      return true;
+    }
+
+    if (typeof error === 'object' && error !== null && 'cause' in error) {
+      return hasNetworkErrorShape((error as { cause: unknown }).cause);
+    }
+
+    return false;
+  }
+}
+
+function hasNetworkErrorShape(error: unknown): boolean {
+  if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+    return true;
+  }
+
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    (error as { status: unknown }).status === 0
+  );
 }

@@ -2,6 +2,10 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
+import {
+  NetworkStatusService,
+  OFFLINE_ACTION_ERROR_MESSAGE,
+} from '../../../../core/services/network-status.service';
 import { RideService, SessionExpiredError } from '../../../../core/services/ride.service';
 import { VehicleService } from '../../../../core/services/vehicle.service';
 import {
@@ -11,18 +15,22 @@ import {
   trimmedLength,
 } from '../../../../core/validators/ride.validators';
 import { BottomNavbarComponent } from '../../../../shared/components/bottom-navbar/bottom-navbar.component';
+import { OfflineNoticeComponent } from '../../../../shared/components/offline-notice/offline-notice.component';
 
 @Component({
   selector: 'app-ride-form',
-  imports: [ReactiveFormsModule, RouterLink, BottomNavbarComponent],
+  imports: [ReactiveFormsModule, RouterLink, BottomNavbarComponent, OfflineNoticeComponent],
   templateUrl: './ride-form.component.html',
 })
 export class RideFormComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly networkStatus = inject(NetworkStatusService);
   private readonly rideService = inject(RideService);
   private readonly vehicleService = inject(VehicleService);
   private readonly router = inject(Router);
+
+  readonly isOffline = this.networkStatus.isOffline;
 
   readonly currentUser = this.authService.currentUser;
   readonly vehicles = this.vehicleService.vehicles;
@@ -58,8 +66,12 @@ export class RideFormComponent implements OnInit {
   }
 
   async onSubmit(): Promise<void> {
+    if (this.isOffline() || this.submitting()) {
+      return;
+    }
+
     this.form.updateValueAndValidity();
-    if (this.form.invalid || this.submitting()) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -81,6 +93,11 @@ export class RideFormComponent implements OnInit {
       await this.router.navigateByUrl('/rides');
     } catch (error: unknown) {
       if (error instanceof SessionExpiredError) {
+        return;
+      }
+
+      if (this.networkStatus.isNetworkFailure(error)) {
+        this.submitError.set(OFFLINE_ACTION_ERROR_MESSAGE);
         return;
       }
 

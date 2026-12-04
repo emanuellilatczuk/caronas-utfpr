@@ -1728,5 +1728,210 @@ describe('MyRidesComponent', () => {
         card.querySelector('[data-testid="boarding-pin-code"]')?.textContent?.trim(),
       ).toBe('7391');
     });
+
+    it('desabilita ações do motorista e do passageiro com aviso visível offline e reabilita ao voltar online (CA2, CA3)', async () => {
+      const openRide = makeRide('ride-open-1', { status: 'open' });
+      const inProgressRide = makeRide('ride-prog-1', { status: 'in_progress' });
+      const pendingReq = makeDriverRequest('req-pending-1', {
+        ride_id: 'ride-open-1',
+        status: 'pending',
+      });
+      const acceptedReq = makeDriverRequest('req-accepted-1', {
+        ride_id: 'ride-open-1',
+        status: 'accepted',
+        validated_at: undefined,
+      });
+      const validatedReq = makeDriverRequest('req-validated-1', {
+        ride_id: 'ride-open-1',
+        status: 'accepted',
+        validated_at: '2026-01-01T10:00:00.000Z',
+      });
+      const passengerPending = makePassengerRequest('pass-pending-1', {
+        status: 'pending',
+      });
+
+      myRidesSignal.set([openRide, inProgressRide]);
+      openRidesSignal.set([openRide]);
+      inProgressRidesSignal.set([inProgressRide]);
+      driverRequestsByRideSignal.set({
+        'ride-open-1': [pendingReq, acceptedReq, validatedReq],
+      });
+      passengerRequestsSignal.set([passengerPending]);
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-accepted-1"]',
+      ) as HTMLInputElement;
+      pinInput.value = '1234';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const acceptBtn = fixture.nativeElement.querySelector(
+        '[data-testid="accept-request-btn"]',
+      ) as HTMLButtonElement;
+      const rejectBtn = fixture.nativeElement.querySelector(
+        '[data-testid="reject-request-btn"]',
+      ) as HTMLButtonElement;
+      const validatePinBtn = fixture.nativeElement.querySelector(
+        '[data-testid="validate-pin-btn-req-accepted-1"]',
+      ) as HTMLButtonElement;
+      const startBtn = fixture.nativeElement.querySelector(
+        '[data-testid="start-ride-btn"]',
+      ) as HTMLButtonElement;
+      const cancelRideBtn = fixture.nativeElement.querySelector(
+        '[data-testid="cancel-ride-btn"]',
+      ) as HTMLButtonElement;
+      const completeBtn = fixture.nativeElement.querySelector(
+        '[data-testid="complete-ride-btn"]',
+      ) as HTMLButtonElement;
+
+      expect(acceptBtn.disabled).toBe(false);
+      expect(rejectBtn.disabled).toBe(false);
+      expect(validatePinBtn.disabled).toBe(false);
+      expect(startBtn.disabled).toBe(false);
+      expect(cancelRideBtn.disabled).toBe(false);
+      expect(completeBtn.disabled).toBe(false);
+
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+      fixture.detectChanges();
+
+      expect(acceptBtn.disabled).toBe(true);
+      expect(rejectBtn.disabled).toBe(true);
+      expect(validatePinBtn.disabled).toBe(true);
+      expect(startBtn.disabled).toBe(true);
+      expect(cancelRideBtn.disabled).toBe(true);
+      expect(completeBtn.disabled).toBe(true);
+
+      const driverNotice = fixture.nativeElement.querySelector(
+        '[data-testid="offline-notice"]',
+      ) as HTMLElement | null;
+      expect(driverNotice).not.toBeNull();
+      expect(driverNotice?.textContent).toContain('Ação indisponível sem conexão com a internet.');
+
+      // Retorno antecipado nos métodos caso sejam chamados diretamente offline
+      await fixture.componentInstance.acceptRequest(pendingReq, openRide);
+      await fixture.componentInstance.rejectRequest(pendingReq, openRide);
+      await fixture.componentInstance.validatePin(acceptedReq, openRide);
+      await fixture.componentInstance.startRide(openRide);
+      await fixture.componentInstance.completeRide(inProgressRide);
+      await fixture.componentInstance.requestCancel(openRide);
+      expect(acceptRequestMock).not.toHaveBeenCalled();
+      expect(rejectRequestMock).not.toHaveBeenCalled();
+      expect(validateBoardingPinMock).not.toHaveBeenCalled();
+      expect(startRideMock).not.toHaveBeenCalled();
+      expect(completeRideMock).not.toHaveBeenCalled();
+      expect(countAffectedPassengersMock).not.toHaveBeenCalled();
+
+      // Verifica aba passageiro offline
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-passenger"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      const cancelPendingBtn = fixture.nativeElement.querySelector(
+        '[data-testid="cancel-pending-request-btn"]',
+      ) as HTMLButtonElement;
+      expect(cancelPendingBtn.disabled).toBe(true);
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="offline-notice"]'),
+      ).not.toBeNull();
+
+      await fixture.componentInstance.cancelPendingRequest(passengerPending);
+      expect(cancelRequestMock).not.toHaveBeenCalled();
+
+      // Volta online e verifica reabilitação
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+      window.dispatchEvent(new Event('online'));
+      fixture.detectChanges();
+
+      expect(cancelPendingBtn.disabled).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="offline-notice"]')).toBeNull();
+
+      (
+        fixture.nativeElement.querySelector('[data-testid="tab-driver"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="accept-request-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="start-ride-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+      expect(
+        (
+          fixture.nativeElement.querySelector(
+            '[data-testid="complete-ride-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false);
+    });
+
+    it('sai de loading, preserva PIN digitado e exibe erro de conexão quando a rede cai ao validar PIN (CA5)', async () => {
+      const openRide = makeRide('ride-open-pin', { status: 'open' });
+      const acceptedReq = makeDriverRequest('req-accepted-pin', {
+        ride_id: 'ride-open-pin',
+        status: 'accepted',
+        validated_at: undefined,
+      });
+
+      myRidesSignal.set([openRide]);
+      openRidesSignal.set([openRide]);
+      driverRequestsByRideSignal.set({ 'ride-open-pin': [acceptedReq] });
+
+      let rejectValidate!: (reason?: unknown) => void;
+      validateBoardingPinMock.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectValidate = reject;
+          }),
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const pinInput = fixture.nativeElement.querySelector(
+        '[data-testid="boarding-pin-input-req-accepted-pin"]',
+      ) as HTMLInputElement;
+      pinInput.value = '4829';
+      pinInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      const validateBtn = fixture.nativeElement.querySelector(
+        '[data-testid="validate-pin-btn-req-accepted-pin"]',
+      ) as HTMLButtonElement;
+      validateBtn.click();
+      fixture.detectChanges();
+
+      expect(validateBtn.disabled).toBe(true);
+      expect(validateBtn.textContent).toContain('Validando...');
+
+      rejectValidate(new TypeError('Failed to fetch'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(validateBtn.disabled).toBe(false);
+      expect(validateBtn.textContent).toContain('Validar PIN');
+      expect(pinInput.value).toBe('4829');
+      const errorAlert = fixture.nativeElement.querySelector(
+        '[data-testid="driver-action-error"]',
+      ) as HTMLElement | null;
+      expect(errorAlert?.textContent).toContain(
+        'Não foi possível concluir a operação por falta de conexão com a internet.',
+      );
+    });
   });
 });
